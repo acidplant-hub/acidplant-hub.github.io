@@ -356,7 +356,7 @@ $('ntambahlink').onclick = () => { barisLink(); $('ntautan').lastChild.firstChil
 const daftarLink = () => [...$('ntautan').children].map(b => { const [n, u] = b.querySelectorAll('input'); return { n: n.value.trim(), u: u.value.trim() }; }).filter(x => x.u);
 /** Link LMS (…/exec?tampilan=lms&k=…) dibuka dengan halaman alat/lms di website ini. Link lain dibuka apa adanya. */
 /** Dashboard HTML milik website untuk sistem yang link-nya memuat ?tampilan=… */
-const DASBOR = { lms: 'alat/lms/index.html?v=4#', inventory: 'alat/inventory/index.html?v=4#', roster: 'alat/roster/index.html?v=13#' };
+const DASBOR = { lms: 'alat/lms/index.html?v=4#', inventory: 'alat/inventory/index.html?v=4#', roster: 'alat/roster/index.html?v=15#' };
 const alamatSistem = u => { const t = /^https:\/\/script\.google\.com\/[^?]+\/exec\?tampilan=(lms|inventory|roster)&/.exec(u); return t ? DASBOR[t[1]] + encodeURIComponent(u) : u; };
 /** Menampilkan sistem lain (web app Google) di dalam halaman, satu tombol per link. Alamatnya baru diminta saat menunya dibuka. */
 async function bukaSistem(m) {
@@ -382,9 +382,10 @@ async function bukaSistem(m) {
 /** Tombol di dalam Roster yang membuka LMS. Menu LMS dikenali dari link-nya, jadi namanya boleh apa saja. */
 addEventListener('message', async e => {
   if (e.origin !== location.origin || e.data?.bukaSistem !== 'lms') return; const asal = [...document.querySelectorAll('#ruang iframe')].find(f => f.contentWindow === e.source); if (!asal) return;
+  const awal = location.hash, masih = () => location.hash === awal && asal.isConnected && !asal.closest('.sistem')?.hidden; // pengguna belum pindah ke menu lain selama menunggu
   const jawab = pesan => e.source.postMessage({ bukaSistem: 'gagal', pesan }, location.origin), calon = menuku.filter(m => m.tipe === 'sistem').sort((a, b) => /lms|leave|cuti/i.test(b.nama) - /lms|leave|cuti/i.test(a.nama));
   for (const m of calon) {
-    try { const { tautan } = await api('sistemBuka', { id: m.id }); if (tautan.some(t => /[?&]tampilan=lms(&|$)/.test(t.u))) { location.hash = '#' + m.id; return; } } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); }
+    try { const { tautan } = await api('sistemBuka', { id: m.id }); if (!masih()) return jawab(''); if (tautan.some(t => /[?&]tampilan=lms(&|$)/.test(t.u))) { location.hash = '#' + m.id; return; } } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); if (!masih()) return jawab(''); }
   }
   jawab('Menu Leave Management System tidak ditemukan, atau akun ini belum diberi akses.');
 });

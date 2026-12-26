@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="../../huruf/huruf.css"><style>
 :root{color-scheme:light dark;--deep:#00463c;--sulfur:#f5d938;--ink:light-dark(#0d2622,#e9f2ee);--mut:light-dark(#4d625c,#a5b8b1);--line:light-dark(#d8e3dd,#2c413b);--soft:light-dark(#edf3ef,#1b2f29);--bg:light-dark(#eef4f0,#0c1715);--kt:light-dark(#fff,#12211d);--bad:light-dark(#b32c18,#ff9c8c);--fh:Archivo,"IBM Plex Sans",system-ui,sans-serif;
 --D:#c6e0b4;--N:#f8cbad;--O:#e2231a;--C:#111;--I:#7030a0;--A:#ffc000}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--fh);font-weight:750;line-height:1.15}
+*{box-sizing:border-box;min-width:0}html,body{overscroll-behavior-x:none}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--fh);font-weight:750;line-height:1.15}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--sulfur);outline-offset:2px}
 .app{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px 28px}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--deep);color:#fff;border-radius:8px;padding:12px 18px 14px;box-shadow:inset 0 -4px 0 var(--sulfur)}.top h1{font-size:21px;font-stretch:108%}.top p{color:#bcd6cd;font-size:13px}.top>div:first-child{margin-right:auto}
@@ -38,7 +38,7 @@ dialog{border:0;border-radius:8px;padding:0;width:min(560px,calc(100vw - 24px));
 </style><script src="../../tema.js?v=1"></script><script src="../../tombol.js?v=1" defer></script></head><body><div class="app">
 <header class="top"><div><h1>Roster Generator</h1><p id="upd">Memuat data…</p></div>
 <div class="bln"><button class="b" id="mundur" aria-label="Bulan sebelumnya">‹</button><b id="jbulan"></b><button class="b" id="maju" aria-label="Bulan berikutnya">›</button></div>
-<button class="b y" id="bbuat" hidden>Buat roster</button><button class="b" id="bkunci" hidden>Kunci</button><button class="b" id="burung" hidden>Urungkan</button><button class="b" id="blms" hidden>Buka LMS</button><button class="b" id="bunduh" hidden>Download Excel</button><button class="b" id="bcetak">Cetak / PDF</button></header>
+<button class="b y" id="bbuat" hidden>Buat roster</button><button class="b" id="bkunci" hidden>Kunci</button><button class="b" id="burung" hidden>Urungkan</button><button class="b" id="blms" hidden>Buka LMS</button><button class="b" id="bunduh" hidden>Download Excel</button><button class="b" id="bgambar" hidden>Download gambar</button><button class="b" id="bcetak">Cetak / PDF</button></header>
 <p class="ps bad" id="gagal" role="alert" hidden></p><div class="ps ku" id="pra" hidden><span id="tpra"></span><button class="u y" id="bsimpan">Simpan roster ini</button><button class="u" id="blain">Coba susunan lain</button><button class="u" id="bbatal">Batal</button></div>
 <div class="ps ku" id="baru" hidden><span id="tbaru"></span><button class="u" id="lihatbaru">Lihat perubahan</button></div>
 <div class="ps ku" id="barkunci" hidden><span id="tkunci2"></span><button class="u y" id="kkunci">Kunci</button><button class="u" id="kbuka">Lepas kunci</button><button class="u" id="kkosong">Kosongkan pilihan</button><button class="u" id="kselesai">Selesai</button></div>
@@ -80,10 +80,10 @@ async function proses(teks, f, el) {
   if (sibuk) return; sibuk = true; const u = $('upd').textContent, t = [...document.querySelectorAll('button')].filter(b => !b.disabled); t.forEach(b => b.disabled = true); $('upd').textContent = teks; (el || $('gagal')).hidden = true;
   try { await f(); } catch (e) { const g = el || $('gagal'); g.textContent = e.message; g.hidden = false; $('upd').textContent = u; } finally { sibuk = false; t.forEach(b => b.disabled = false); tombol(); }
 }
-const terima = d => { if (D && D.bulan !== d.bulan) pilihK.clear(); D = d; P = null; gambar(); };
+const terima = d => { if (D && D.bulan !== d.bulan) pilihK.clear(); D = d; P = null; try { sessionStorage.setItem('roster-bulan', d.bulan); } catch {} gambar(); };
 const muat = b => proses('Memuat data…', async () => terima(await api('data', { bulan: b })));
 
-function tombol() { document.querySelectorAll('.adm').forEach(x => x.hidden = !TIKET); $('blms').hidden = $('burung').hidden = !TIKET; if (!D) return; $('bkunci').hidden = !TIKET || !!P || !D.orang.length || modeK; $('burung').hidden = !TIKET || !!P; $('burung').disabled = !(D.versi || []).some(x => x.jenis === 'ubah' && x.status === 'aktif'); $('bunduh').hidden = !!P || !D.orang.length; const lewat = D.bulan < D.hari.slice(0, 7); $('bbuat').hidden = !TIKET || !!P || lewat; $('bbuat').textContent = D.tersimpan ? 'Buat ulang' : 'Buat roster'; $('mundur').disabled = $('maju').disabled = !!P || sibuk; $('gkat').onchange(); }
+function tombol() { document.querySelectorAll('.adm').forEach(x => x.hidden = !TIKET); $('blms').hidden = $('burung').hidden = !TIKET; if (!D) return; $('bkunci').hidden = !TIKET || !!P || !D.orang.length || modeK; $('burung').hidden = !TIKET || !!P; $('burung').disabled = !(D.versi || []).some(x => x.jenis === 'ubah' && x.status === 'aktif'); $('bunduh').hidden = $('bgambar').hidden = !!P || !D.orang.length; const lewat = D.bulan < D.hari.slice(0, 7); $('bbuat').hidden = !TIKET || !!P || lewat; $('bbuat').textContent = D.tersimpan ? 'Buat ulang' : 'Buat roster'; $('mundur').disabled = $('maju').disabled = !!P || sibuk; $('gkat').onchange(); }
 function gambar() {
   const v = P || D; $('jbulan').textContent = nb(D.bulan);
   $('upd').textContent = D.cek.waktu ? 'LMS terakhir dicek ' + tg(D.cek.waktu) + ' pukul ' + D.cek.waktu.slice(11) + ' WIT' : 'LMS belum dicek';
@@ -237,6 +237,39 @@ function excel() {
     ['xl/workbook.xml', `${K}<workbook ${N} xmlns:r="${P0}officeDocument/2006/relationships"><sheets><sheet name="${nb(D.bulan)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${K}<Relationships xmlns="${P0}package/2006/relationships"><Relationship Id="rId1" Type="${P0}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${P0}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`], ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', lembar]]);
 }
+/** Roster sebagai gambar PNG, mengikuti filter yang sedang dipakai. Tanda kunci dan perubahan tidak ikut digambar. */
+const WG = { D: ['#c6e0b4', '#112233'], N: ['#f8cbad', '#332211'], O: ['#e2231a', '#ffffff'], C: ['#111111', '#ffffff'], I: ['#7030a0', '#ffffff'], A: ['#ffc000', '#000000'] };
+function kanvas(L, T) { const s = Math.min(2, Math.sqrt(16e6 / (L * T))), k = document.createElement('canvas'); k.width = Math.floor(L * s); k.height = Math.floor(T * s); const g = k.getContext('2d'); g.scale(k.width / L, k.height / T); g.textBaseline = 'middle';
+  const kotak = (x, y, l, t, w) => { g.fillStyle = w; g.fillRect(x, y, l, t); }, tulis = (s, x, y, w = '#0d2622', f = '600 14px', r = 'left', maks = 0) => { g.font = f + (/^750/.test(f) ? ' Archivo' : ' "IBM Plex Sans"') + ', system-ui, sans-serif'; g.fillStyle = w; g.textAlign = r; s = String(s); if (maks && g.measureText(s).width > maks) { while (s && g.measureText(s + '…').width > maks) s = s.slice(0, -1); s = s.trimEnd() + '…'; } g.fillText(s, x, y); return g.measureText(s).width; };
+  kotak(0, 0, L, T, '#ffffff'); return { k, g, kotak, tulis }; }
+function kepala(q, L, kanan) { q.kotak(20, 20, L - 40, 58, '#00463c'); q.kotak(20, 78, L - 40, 4, '#f5d938'); const saring = [...fJab].join(', '), r = q.tulis(kanan, L - 38, 50, '#ffffff', '750 20px', 'right'); q.tulis('Roster Acid Plant' + (saring ? ': ' + saring : ''), 38, 50, '#ffffff', '750 22px', 'left', L - 100 - r); }
+function gambarTabel() {
+  const br = [...$('kisi').querySelectorAll('tr')], n = br[0].cells.length - 1, NM = 250, S = 44, B = 32, H = 46, L = 40 + NM + n * S, T = 96 + H + (br.length - 1) * B + 60, q = kanvas(L, T), { g, kotak, tulis } = q; kepala(q, L, nb(D.bulan)); let y = 96;
+  for (const r of br) {
+    const t = r === br[0] ? H : B, m = y + t / 2, X = i => 20 + NM + (i - 1) * S;
+    if (r.classList.contains('jb')) { kotak(20, y, L - 40, t, '#dfe9e4'); tulis(r.innerText.trim(), 32, m, '#0d2622', '750 14px'); }
+    else [...r.cells].forEach((c, i) => {
+      if (t === H) { kotak(i ? X(i) : 20, y, i ? S : NM, t, '#f3f7f4'); if (!i) tulis('Nama', 32, m); else { const w = c.classList.contains('mg') || new Date(D.bulan + '-' + dua(i) + 'T00:00Z').getUTCDay() === 0 ? '#b32c18' : '#0d2622'; tulis(i, X(i) + S / 2, m - 8, w, '600 16px', 'center'); tulis(c.querySelector('small').textContent, X(i) + S / 2, m + 11, w, '400 12px', 'center'); } return; }
+      if (!i) { const k = /\bt([DNOCIA])\b/.exec(c.className)?.[1]; if (k) kotak(20, y, NM, t, WG[k][0]); const e = c.querySelector('.mut'); tulis(e ? c.firstChild.textContent.trim() : c.textContent.trim(), 32, m, k ? WG[k][1] : '#0d2622', '600 14px', 'left', NM - (e ? 46 : 20)); if (e) tulis(e.textContent, 20 + NM - 10, m, '#4d625c', '400 12px', 'right'); return; }
+      const k = /\b[DNOCIA]\b/.exec(c.className)?.[0]; g.globalAlpha = c.classList.contains('redup') ? .13 : 1; if (k) kotak(X(i), y, S, t, WG[k][0]); tulis(c.textContent.trim(), X(i) + S / 2, m + 1, k ? WG[k][1] : '#0d2622', '600 14px', 'center'); g.globalAlpha = 1;
+    });
+    g.strokeStyle = '#c3d2cb'; g.lineWidth = 1; g.beginPath(); g.moveTo(20, y + t); g.lineTo(L - 20, y + t); if (!r.classList.contains('jb')) for (let i = 1; i <= n; i++) { g.moveTo(X(i), y); g.lineTo(X(i), y + t); } g.stroke(); y += t;
+  }
+  g.strokeRect(20, 96, L - 40, y - 96); let x = 20; for (const c of 'DNOCIA') { kotak(x, y + 18, 26, 24, WG[c][0]); tulis(c, x + 13, y + 31, WG[c][1], '600 13px', 'center'); x += 34 + tulis(NAMA[c], x + 34, y + 31, '#4d625c', '400 14px') + 20; }
+  return q.k;
+}
+function gambarHari() {
+  const kol = [...$('kisi').querySelectorAll('.hr > div')].map(d => ({ c: d.querySelector('.kd').textContent.trim(), jml: d.querySelector('h3 span').textContent, isi: [...d.querySelectorAll('h4, li')].map(e => ({ h: e.tagName === 'H4', s: e.textContent.trim() })) })), W = 300, L = 40 + kol.length * W + (kol.length - 1) * 14, lebar = Math.max(L, 640), T = 96 + 44 + Math.max(1, ...kol.map(k => k.isi.length)) * 30 + 34, q = kanvas(lebar, T);
+  const t = D.bulan + '-' + dua(fTgl); kepala(q, lebar, HR[new Date(t + 'T00:00Z').getUTCDay()] + ', ' + tgt(t));
+  kol.forEach((k, i) => { const x = 20 + i * (W + 14); let y = 96; q.kotak(x, y, W, 44, WG[k.c][0]); q.tulis(NAMA[k.c], x + 14, y + 23, WG[k.c][1], '750 17px'); q.tulis(k.jml, x + W - 14, y + 23, WG[k.c][1], '600 14px', 'right'); y += 44; if (!k.isi.length) q.tulis('Tidak ada', x + 14, y + 16, '#4d625c', '400 14px'); for (const e of k.isi) { if (e.h) q.kotak(x, y, W, 30, '#edf3ef'); q.tulis(e.s, x + 14, y + 16, e.h ? '#4d625c' : '#0d2622', e.h ? '600 13px' : '400 15px', 'left', W - 28); y += 30; } q.g.strokeStyle = '#c3d2cb'; q.g.strokeRect(x, 96, W, T - 116); });
+  return q.k;
+}
+$('bgambar').onclick = async () => {
+  if (!D?.orang.length) return; pindahTab('roster'); if (!$('kisi').querySelector('table, .hr')) return kabari('Tidak ada yang bisa digambar. Hapus filter dulu.');
+  await Promise.all(['400 14px "IBM Plex Sans"', '600 14px "IBM Plex Sans"', '750 20px Archivo'].map(f => document.fonts.load(f))).catch(() => {});
+  const b = await new Promise(ok => (fTgl ? gambarHari() : gambarTabel()).toBlob(ok, 'image/png')); if (!b) return kabari('Gambar gagal dibuat. Coba lagi.');
+  const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = 'Roster Acid Plant ' + (fTgl ? fTgl + ' ' : '') + nb(D.bulan) + '.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); kabari('Gambar roster didownload.');
+};
 $('bunduh').onclick = () => { if (!D?.orang.length) return; const a = document.createElement('a'), u = URL.createObjectURL(excel()); a.href = u; a.download = 'Roster Acid Plant ' + nb(D.bulan) + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); kabari('Roster ' + nb(D.bulan) + ' didownload.'); };
 
 /* ---------- tombol ---------- */
@@ -252,7 +285,7 @@ const simpan = () => proses('Menyimpan roster…', async () => { terima(await ap
 $('bsimpan').onclick = () => D.tersimpan ? yakin('Ganti roster ' + nb(D.bulan) + '?', '<p>Roster yang sekarang diganti dengan pratinjau ini. Hari yang sudah lewat dan sel yang dikunci tidak berubah.</p>', 'Ganti roster', simpan) : simpan();
 /* Buka LMS pindah ke menu Leave Management System di website. Saat kembali ke Roster, data LMS langsung ditarik. */
 let dariLMS = false; $('blms').onclick = () => { if (parent === window) return kabari('Buka Roster dari menu website dulu, supaya bisa pindah ke LMS.'); dariLMS = true; parent.postMessage({ bukaSistem: 'lms' }, location.origin); };
-addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data?.bukaSistem === 'gagal') { dariLMS = false; kabari(String(e.data.pesan)); } });
+addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data?.bukaSistem === 'gagal') { dariLMS = false; if (e.data.pesan) kabari(String(e.data.pesan)); } });
 let pernahHilang = false; new IntersectionObserver(l => { const t = l[l.length - 1].isIntersecting; if (!t) pernahHilang = true; else if (dariLMS && pernahHilang && !P) { dariLMS = pernahHilang = false; tarikLMS(); } else pernahHilang = false; }).observe(document.querySelector('.top'));
 const tarikLMS = () => proses('Membaca LMS…', async () => { const d = await api('cekLMS', { bulan: D.bulan }); terima(d); kabari(d.hasil.jumlah ? d.hasil.jumlah + ' sel roster disesuaikan.' : 'Tidak ada perubahan di LMS.'); });
 function yakin(j, i, b, f) { $('yj').textContent = j; $('yi').innerHTML = i; $('yya').textContent = b; yaFn = f; $('dyakin').showModal(); } $('yya').onclick = () => { $('dyakin').close(); yaFn?.(); };
@@ -292,5 +325,10 @@ $('fshift').onclick = e => { const c = e.target.closest('button')?.dataset.fs; i
 $('qa').oninput = () => D && anggota(); $('snama').oninput = $('sjenis').onchange = () => D && perubahan();
 /* Halaman yang terbuka ikut diperbarui tiap 5 menit, kecuali sedang ada pratinjau, isian, atau dialog. */
 setInterval(() => { if (D && !P && !modeK && !sibuk && !document.hidden && !document.querySelector('dialog[open]') && (tabKini === 'roster' || tabKini === 'perubahan')) muat(D.bulan); }, 300000);
-tombol(); muat();
+/** Saat dibuka: bulan yang terakhir dilihat di tab ini. Kalau belum ada, bulan ini atau roster terdekat sesudahnya. */
+const muatAwal = () => proses('Memuat data…', async () => {
+  let ingat; try { ingat = sessionStorage.getItem('roster-bulan'); } catch {} let d = await api('data', { bulan: ingat || undefined });
+  if (!ingat) { const b = d.daftarBulan.find(x => x >= d.hari.slice(0, 7)); if (b && b !== d.bulan) d = await api('data', { bulan: b }); } terima(d);
+});
+tombol(); muatAwal();
 </script></body></html>

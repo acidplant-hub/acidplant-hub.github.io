@@ -200,3 +200,5 @@ dialog{max-height:calc(100dvh - 32px);overflow:auto}#dlihat{width:min(1100px,cal
 #ftamu{max-width:760px}#ftamu .info{margin:6px 0 0}#ftamu h4{margin:22px 0 2px;font-size:14px;color:var(--mut)}#ftamu .baris{margin-top:20px}
 .saklar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;margin:0;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.saklar small{display:block;color:var(--mut);font-weight:400;font-size:13px}.saklar:has(:disabled){opacity:.6;cursor:default}
 .saklar input{appearance:none;flex:none;width:48px;min-height:0;height:28px;margin:0;padding:0;border:0;border-radius:14px;background:light-dark(#9fb3ab,#4a5f58);position:relative;cursor:inherit;transition:background .2s}.saklar input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}.saklar input:checked{background:light-dark(#0b6b5c,#2aa58d)}.saklar input:checked::after{transform:translateX(20px)}
+/* geser tabel ke samping tidak memicu tombol Kembali browser */
+html,body{overscroll-behavior-x:none}
