@@ -22,11 +22,16 @@ let saya = TAMU, setup = false, bingkai = {}, akun = [], sunting = null;
 const adm = () => saya?.peran === 'admin';
 // Fitur bawaan dari fitur.js, ditambah menu yang dibuat admin lewat website.
 let menuku = [], dimuat = false; // dimuat: daftar menu dari server sudah diterima
-const boleh = () => [...(saya === TAMU ? [] : FITUR).filter(f => !f.khusus || f.khusus === saya.peran), ...menuku.map(m => ({ ...m, menu: m, ikon: { tabel: 'tabel', sistem: 'sistem' }[m.tipe] || 'dokumen' }))];
+// Akses fitur bawaan (Agenda, QR) untuk akun ini. Menu buatan admin sudah disaring di server. Aturannya sama dengan aturAkses_ di Kode.gs.
+const TINGKAT = ['tidak', 'lihat', 'isi'];
+function aturAkses(akses, kunci, area) { if (akses[kunci]) return akses[kunci]; const b = (area ? [area] : UNIT.map(u => u.id)).map(u => akses['baru-' + u]).filter(Boolean).map(x => TINGKAT.indexOf(x)); return b.length ? TINGKAT[Math.min(...b)] : ''; }
+const kunciFitur = (f, area) => f.id === 'agenda' ? 'agenda-' + area : 'f-' + f.id;
+const aksesFitur = (f, area) => adm() ? 'isi' : aturAkses(saya.akses || {}, kunciFitur(f, area), f.id === 'agenda' ? area : '') || 'isi';
+const boleh = () => [...(saya === TAMU ? [] : FITUR).filter(f => (!f.khusus || f.khusus === saya.peran) && UNIT.some(u => aksesFitur(f, u.id) !== 'tidak')), ...menuku.map(m => ({ ...m, menu: m, ikon: { tabel: 'tabel', sistem: 'sistem' }[m.tipe] || 'dokumen' }))];
 
 // Area yang sedang dipilih. Ini hanya mengatur tampilan; hak akses tetap diatur per menu dan per akun.
 let unit = UNIT[0].id; try { const u = localStorage.getItem('aph-unit'); if (UNIT.some(x => x.id === u)) unit = u; } catch {}
-const cocok = f => !f.menu?.unit || f.menu.unit === unit, tampil = () => boleh().filter(cocok);
+const cocokDi = (f, area) => f.menu ? !f.menu.unit || f.menu.unit === area : aksesFitur(f, area) !== 'tidak', cocok = f => cocokDi(f, unit), tampil = () => boleh().filter(cocok);
 const kelompok = () => KATEGORI.map(g => [g, tampil().filter(f => f.kategori === g.id)]).filter(x => x[1].length);
 const kartu = f => { const c = el('a', '', 'kartu'), i = el('i'), t = el('div'); c.href = '#' + f.id; i.append(ik(f.ikon)); t.append(el('h3', f.nama), el('p', f.ket)); c.append(i, t); return c; };
 
@@ -87,7 +92,13 @@ function layarUtama(a) {
   gambarMenu(); gambarTab(); gambarPost();
   rute();
 }
+/** Area yang semua menunya tertutup untuk akun ini tidak ditawarkan di sakelar. */
+function rapikanUnit() {
+  const siap = saya !== TAMU && !adm() && (dimuat || menuku.length), ada = siap ? UNIT.filter(u => boleh().some(f => cocokDi(f, u.id))) : UNIT;
+  $('unit').hidden = siap && ada.length < 2; if (ada.length && !ada.some(u => u.id === unit)) pilihUnit(ada[0].id);
+}
 function gambarMenu() {
+  rapikanUnit();
   const m = $('menu'); m.textContent = '';
   const tambah = (id, ikon, nama) => { const x = el('a'); x.href = '#' + id; x.title = nama; x.append(ik(ikon), el('span', nama)); m.append(x); };
   tambah('beranda', 'rumah', 'Beranda');
@@ -117,7 +128,7 @@ function rute() {
   if (!f && !post && !tulis && !(h === 'setting' && saya !== TAMU)) h = 'beranda';
   $('kerangka').classList.remove('terbuka'); tutupLaci();
   // Link langsung ke menu area lain: sakelarnya ikut pindah.
-  if (f && !cocok(f)) { pilihUnit(f.menu.unit); gambarMenu(); gambarTab(); }
+  if (f && !cocok(f)) { pilihUnit(f.menu ? f.menu.unit : UNIT.find(u => cocokDi(f, u.id)).id); gambarMenu(); gambarTab(); }
   tandaiMenu(h, f);
   document.title = (f ? f.nama : h === 'setting' ? 'Setting' : 'Beranda') + ' | Acid Plant Official';
   // Di beranda, tab berada di laut bawah gambar. Di halaman alat, tab pindah ke bar atas.
@@ -210,26 +221,41 @@ const acak = () => { const h = 'abcdefghjkmnpqrstuvwxyz23456789', out = []; whil
 function bukaAkun(a) {
   sunting = a; $('jakun').textContent = a ? 'Ubah akun' : 'Buat akun'; $('anama').value = a?.nama || ''; $('aid').value = a?.username || ''; $('aid').readOnly = !!a;
   $('asandi').value = a ? '' : acak(); $('asandi').required = !a; $('lsandi').textContent = a ? 'Password baru, kosongkan jika tidak diganti' : 'Password, minimal 8 karakter';
-  $('aemail').value = a?.email || ''; $('aperan').value = a?.peran || 'pengguna'; $('aaktif').checked = a ? a.aktif : true; $('aposting').checked = !!a?.posting; aksesAkun(a); $('ahapus').hidden = !a || a.username === saya.username; $('esimpan').textContent = ''; $('dakun').showModal();
+  $('aemail').value = a?.email || ''; $('aperan').value = a?.peran || 'pengguna'; $('aaktif').checked = a ? a.aktif : true; $('aposting').checked = !!a?.posting; areaAkun = unit; pilihAkses = { ...a?.akses }; aksesAkun(); $('ahapus').hidden = !a || a.username === saya.username; $('esimpan').textContent = ''; $('dakun').showModal();
 }
-/** Satu pilihan akses untuk tiap menu jenis Sistem. Admin selalu bisa semuanya. */
-function aksesAkun(a) {
-  const w = $('iasistem'), adm = $('aperan').value === 'admin', s = menuku.filter(m => m.tipe === 'sistem'); w.textContent = '';
-  if (adm || !s.length) { w.append(el('p', adm ? 'Admin bisa membuka dan mengisi semua sistem.' : 'Belum ada menu jenis Sistem.', 'info')); return; }
-  for (const m of s) {
-    const l = el('label'), p = el('select'); p.dataset.menu = m.id;
-    [['', 'Ikuti menu: ' + (m.lihat === 'admin' ? 'tidak bisa buka' : 'lihat saja')], ['tidak', 'Tidak bisa buka'], ['lihat', 'Lihat saja'], ['isi', m.adaKunci ? 'Lihat dan isi' : 'Lihat dan isi (kunci input menu belum diisi)']].forEach(([v, t]) => p.add(new Option(t, v)));
-    p.options[3].disabled = !m.adaKunci; p.value = a?.akses?.[m.id] || ''; l.append(el('span', m.nama), p); w.append(l);
+// Akses per akun: tiap menu di tiap area bisa Tidak bisa melihat, Viewer, atau Editor. Menu baru otomatis muncul di sini.
+let pilihAkses = {}, areaAkun = UNIT[0].id; const NAMA_TINGKAT = { tidak: 'Tidak bisa melihat', lihat: 'Viewer', isi: 'Editor' };
+/** Semua yang bisa diatur di satu area. bawaan: akses kalau tidak diatur. */
+function daftarAkses(area) {
+  const f = FITUR.filter(f => !f.khusus).map(f => ({ kategori: f.kategori, nama: f.nama, kunci: kunciFitur(f, area), area: f.id === 'agenda' ? area : '', alat: f.id !== 'agenda', bawaan: 'isi' }));
+  return [...f, ...menuku.filter(m => !m.unit || m.unit === area).map(m => ({ kategori: m.kategori, nama: m.nama, kunci: m.id, area: m.unit, khusus: m.lihat === 'admin', tanpaKunci: m.tipe === 'sistem' && !m.adaKunci, bawaan: m.lihat === 'admin' ? 'tidak' : m.tipe === 'sistem' || m.tambah === 'admin' ? 'lihat' : 'isi' }))];
+}
+const bawaanAkses = x => x.khusus ? 'tidak' : aturAkses({ ...pilihAkses, [x.kunci]: '' }, x.kunci, x.area) || x.bawaan;
+function aksesAkun() {
+  const w = $('iasistem'), semua = daftarAkses(areaAkun), nm = UNIT.find(u => u.id === areaAkun).nama; w.textContent = '';
+  if ($('aperan').value === 'admin') { w.append(el('p', 'Admin selalu bisa melihat dan mengedit semua menu.', 'info')); return; }
+  const kata = (x, v) => x.alat ? (v === 'tidak' ? 'Tidak bisa melihat' : 'Bisa memakai') : NAMA_TINGKAT[v];
+  const s = el('div', '', 'areaak'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Area yang diatur');
+  for (const u of UNIT) { const b = el('button', u.nama); b.type = 'button'; b.setAttribute('aria-pressed', u.id === areaAkun); b.onclick = () => { areaAkun = u.id; aksesAkun(); [...$('iasistem').querySelectorAll('.areaak button')].find(x => x.textContent === u.nama)?.focus(); }; s.append(b); }
+  const cepat = el('div', '', 'cepat'); cepat.append(el('span', 'Atur semua di ' + nm));
+  for (const v of TINGKAT) { const b = el('button', NAMA_TINGKAT[v], 'tb'); b.type = 'button'; b.onclick = () => { for (const x of semua) pilihAkses[x.kunci] = v === 'isi' && x.tanpaKunci ? 'lihat' : v; pilihAkses['baru-' + areaAkun] = v; aksesAkun(); }; cepat.append(b); }
+  w.append(s, cepat);
+  const baris = (nama, ket, kunci, pilihan) => { const l = el('label'), n = el('span', nama), p = el('select'); if (ket) n.append(el('small', ket)); pilihan.forEach(([v, t, mati]) => { const o = new Option(t, v); o.disabled = !!mati; p.add(o); }); p.value = pilihAkses[kunci] || ''; p.dataset.kunci = kunci; p.onchange = () => { if (p.value) pilihAkses[kunci] = p.value; else delete pilihAkses[kunci]; const t = w.scrollTop; aksesAkun(); w.scrollTop = t; $('iasistem').querySelector(`[data-kunci="${kunci}"]`)?.focus({ preventScroll: true }); }; l.append(n, p); w.append(l); };
+  for (const g of KATEGORI) {
+    const d = semua.filter(x => x.kategori === g.id); if (!d.length) continue; w.append(el('h4', g.nama));
+    for (const x of d) baris(x.nama, !x.area ? 'HPAL dan ONC, satu pengaturan' : '', x.kunci, [['', 'Bawaan: ' + kata(x, bawaanAkses(x))], ['tidak', 'Tidak bisa melihat'], ...(x.alat ? [['lihat', 'Bisa memakai']] : [['lihat', 'Viewer'], ['isi', x.tanpaKunci ? 'Editor (kunci input menu belum diisi)' : 'Editor', x.tanpaKunci]])]);
+    if (d.some(x => x.alat && pilihAkses[x.kunci] === 'isi')) for (const x of d) if (x.alat && pilihAkses[x.kunci] === 'isi') { const p = w.querySelector(`[data-kunci="${x.kunci}"]`); if (p) p.value = 'lihat'; }
   }
+  w.append(el('h4', 'Menu baru')); baris('Menu yang dibuat nanti di ' + nm, 'Berlaku juga untuk menu di atas yang masih "Bawaan"', 'baru-' + areaAkun, [['', 'Bawaan: ikuti pengaturan menunya'], ...TINGKAT.map(v => [v, NAMA_TINGKAT[v]])]);
 }
-$('aperan').onchange = () => aksesAkun(sunting);
+$('aperan').onchange = aksesAkun;
 $('bbaru').onclick = () => bukaAkun(null); $('acak').onclick = () => { $('asandi').value = acak(); };
 document.querySelectorAll('[data-tutup]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 $('fakun').onsubmit = e => {
   e.preventDefault();
   proses(e.target, 'esimpan', async () => {
     const username = rapiId($('aid').value), sandi = $('asandi').value; cekId(username); if (!sunting || sandi) cekSandi(sandi);
-    await api('akunSimpan', { baru: !sunting, username, nama: $('anama').value.trim(), email: $('aemail').value.trim(), peran: $('aperan').value, aktif: $('aaktif').checked, posting: $('aposting').checked, input: !!sunting?.input, akses: $('aperan').value === 'admin' ? sunting?.akses || {} : Object.fromEntries([...$('iasistem').querySelectorAll('select')].filter(x => x.value).map(x => [x.dataset.menu, x.value])), kunci: sandi ? await kunci(username, sandi) : '' });
+    await api('akunSimpan', { baru: !sunting, username, nama: $('anama').value.trim(), email: $('aemail').value.trim(), peran: $('aperan').value, aktif: $('aaktif').checked, posting: $('aposting').checked, input: !!sunting?.input, akses: pilihAkses, kunci: sandi ? await kunci(username, sandi) : '' });
     $('dakun').close(); $('asandi').value = '';
     if (sandi && username === saya.username) return layarMasuk('Password diganti. Silakan masuk lagi.');
     if (sandi) { $('serah').textContent = `Acid Plant Official\n${location.origin + location.pathname}\nID: ${username}\nPassword: ${sandi}`; $('salin').textContent = 'Salin'; $('dserah').showModal(); }

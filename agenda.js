@@ -9,6 +9,7 @@ const tulisTgl = (t, o) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', .
 const jamTeks = j => j.replace(':', '.'), PANJANG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 const katDari = id => katAgenda.find(k => k.id === id) || { nama: 'Lainnya', warna: '#546e7a' };
 const namaUnit = u => UNIT.find(x => x.id === u)?.nama || '';
+const isiAgenda = () => aksesFitur({ id: 'agenda' }, unit) === 'isi';
 const agendaUnit = () => (agendaku || []).filter(a => a.unit === unit), agendaTampil = () => agendaUnit().filter(a => !sembunyi.has(a.kategori));
 const urutAg = (a, b) => a.mulai.localeCompare(b.mulai) || b.selesai.localeCompare(a.selesai) || a.jamMulai.localeCompare(b.jamMulai) || a.nama.localeCompare(b.nama);
 const padaHari = t => agendaTampil().filter(a => a.mulai <= t && a.selesai >= t).sort((a, b) => a.jamMulai.localeCompare(b.jamMulai) || urutAg(a, b));
@@ -30,7 +31,7 @@ function bukaDariNotif(id) {
   if (!id) return; history.replaceState(null, '', '#agenda'); const a = agendaku.find(x => x.id === id); if (!a) return kabari('Kegiatan ini sudah dihapus dari agenda.');
   sembunyi.delete(a.kategori); if (a.unit !== unit) gantiUnit(a.unit); hariAg = a.mulai; bulanAg = hariAg.slice(0, 7); gambarAgenda(); if (!document.querySelector('dialog[open]')) rinci(a);
 }
-function gambarAgenda(arah = 0) { gambarKat(); gambarKalender(arah); gambarHari(); }
+function gambarAgenda(arah = 0) { $('agtambah').hidden = !isiAgenda(); gambarKat(); gambarKalender(arah); gambarHari(); }
 
 // Legenda warna sekaligus penyaring.
 function gambarKat() {
@@ -80,7 +81,7 @@ function pilihHari(t, geser) {
   gambarHari(); if (geser) { const k = $('aglist'), r = $('ruang').getBoundingClientRect(), a = k.getBoundingClientRect(), perlu = Math.min(a.bottom - r.bottom + 12, a.top - r.bottom + 270); if (perlu > 0) $('ruang').scrollBy({ top: perlu, behavior: pelan.matches ? 'instant' : 'smooth' }); }
 }
 function gambarHari() {
-  const w = $('aglist'), d = padaHari(hariAg), k = el('div', '', 'kep'), j = el('div'), b = el('button', 'Tambah di tanggal ini', 'tb'); b.type = 'button'; b.onclick = () => formAgenda(null, hariAg);
+  const w = $('aglist'), d = padaHari(hariAg), k = el('div', '', 'kep'), j = el('div'), b = el('button', 'Tambah di tanggal ini', 'tb'); b.type = 'button'; b.hidden = !isiAgenda(); b.onclick = () => formAgenda(null, hariAg);
   j.append(el('h3', tulisTgl(hariAg, PANJANG)), el('p', !agendaku ? 'Memuat agenda…' : d.length ? `${d.length} kegiatan ${namaUnit(unit)}` : katAgenda.length && katAgenda.every(k => sembunyi.has(k.id)) ? 'Semua kategori sedang disembunyikan. Klik kategori yang ingin dilihat.' : `Belum ada kegiatan ${namaUnit(unit)} di tanggal ini.`)); k.append(j, b);
   w.replaceChildren(k, ...d.map((a, i) => {
     const c = warnai(el('button', '', 'acara'), a.kategori), t = el('span', '', 'jam'), n = selisih(a.mulai, a.selesai) + 1, isi = el('span', '', 'isia'); c.type = 'button'; c.style.setProperty('--i', i);
@@ -126,6 +127,7 @@ $('gksimpan').onclick = async () => {
 };
 $('gknama').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('gksimpan').click(); } };
 function formAgenda(a, t) {
+  if (!a && !isiAgenda()) return;
   suntingAg = a ? { id: a.id, unit: a.unit } : { unit }; $('jagenda').textContent = (a ? 'Ubah kegiatan ' : 'Kegiatan baru ') + namaUnit(suntingAg.unit); $('efagenda').textContent = ''; $('gknama').value = '';
   const pic = a && !PIC_AGENDA.includes(a.pic) ? [...PIC_AGENDA, a.pic] : PIC_AGENDA; $('gpic').replaceChildren(new Option('Pilih PIC', ''), ...pic.map(n => new Option(n, n)));
   $('gnama').value = a?.nama || ''; $('gmulai').value = a?.mulai || t || hariAg; $('gselesai').value = a?.selesai || t || hariAg; $('gjam1').value = a?.jamMulai || '08:00'; $('gjam2').value = a?.jamSelesai || '09:00'; $('gpic').value = a?.pic || ''; isiKat(a?.kategori || ''); $('dagenda').showModal(); $('gnama').focus();

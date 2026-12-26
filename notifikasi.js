@@ -36,7 +36,7 @@ function gambarNotif() {
   $('lnotif').replaceChildren(...langkah.map(t => el('li', t))); $('lnotif').hidden = !langkah.length; $('unotif').hidden = $('bnotif').hidden = !bisa; $('bnotif').textContent = notifKu.aktif ? 'Simpan pilihan' : 'Aktifkan'; $('cnotif').hidden = $('mnotif').hidden = !bisa || !notifKu.aktif;
 }
 $('agnotif').onclick = async () => {
-  $('enotif').textContent = ''; const u = bacaUnit() || UNIT.map(x => x.id); for (const i of $('unotif').querySelectorAll('input')) i.checked = u.includes(i.value);
+  $('enotif').textContent = ''; const u = bacaUnit() || UNIT.map(x => x.id); for (const i of $('unotif').querySelectorAll('input')) { const b = aksesFitur({ id: 'agenda' }, i.value) !== 'tidak'; i.closest('label').hidden = !b; i.checked = b && u.includes(i.value); }
   gambarNotif(); $('bnotif').disabled = true; $('dnotif').showModal(); if (!BISA_NOTIF || (IOS && !TERPASANG)) return;
   try { const l = await langganan(); notifKu = await api('notifStatus', { endpoint: l?.endpoint }); if (!notifKu.kunci) $('enotif').textContent = 'Notifikasi belum dipasang. Admin perlu menjalankan pasangNotifikasi di Apps Script.'; $('bnotif').disabled = !notifKu.kunci; gambarNotif(); tandaNotif(); } catch (e) { gagalApi(e, 'enotif'); }
 };
