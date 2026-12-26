@@ -21,7 +21,7 @@ for (let i = 0; i < 7; i++) $('aghari').append(el('span', tulisTgl(geserHari('20
 function bersihAgenda() { agendaku = null; katAgenda = []; sembunyi.clear(); for (const i of ['agkal', 'aglist', 'agkat', 'eagenda']) $(i).textContent = ''; }
 function terimaAgenda(r) { if (r.agenda) agendaku = r.agenda; katAgenda = r.kategori; }
 async function bukaAgenda(id) {
-  cekNotif();
+  if (saya !== TAMU) cekNotif();
   hariAg ||= hariIni(); bulanAg ||= hariAg.slice(0, 7); $('eagenda').textContent = ''; gambarAgenda();
   const siapa = saya.username;
   try { const r = await api('agendaDaftar'); if (saya.username !== siapa) return; terimaAgenda(r); if (!$('h-agenda').hidden) { gambarAgenda(); bukaDariNotif(id); } } catch (e) { gagalApi(e, 'eagenda'); }
@@ -31,7 +31,7 @@ function bukaDariNotif(id) {
   if (!id) return; history.replaceState(null, '', '#agenda'); const a = agendaku.find(x => x.id === id); if (!a) return kabari('Kegiatan ini sudah dihapus dari agenda.');
   sembunyi.delete(a.kategori); if (a.unit !== unit) gantiUnit(a.unit); hariAg = a.mulai; bulanAg = hariAg.slice(0, 7); gambarAgenda(); if (!document.querySelector('dialog[open]')) rinci(a);
 }
-function gambarAgenda(arah = 0) { $('agtambah').hidden = !isiAgenda(); gambarKat(); gambarKalender(arah); gambarHari(); }
+function gambarAgenda(arah = 0) { $('agnotif').hidden = saya === TAMU; $('agtambah').hidden = !isiAgenda(); gambarKat(); gambarKalender(arah); gambarHari(); }
 
 // Legenda warna sekaligus penyaring.
 function gambarKat() {

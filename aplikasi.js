@@ -19,7 +19,7 @@ isiTombol('smasuk', 'orang', 'Masuk'); isiTombol('bset', 'atur', 'Setting'); isi
 
 const WIT = { timeZone: 'Asia/Jayapura' };
 // Pengunjung tanpa login: hanya bisa melihat.
-const TAMU = { peran: 'tamu', nama: '', username: '', posting: false };
+const TAMU = { peran: 'tamu', nama: '', username: '', posting: false, akses: {} };
 let saya = TAMU, setup = false, bingkai = {}, akun = [], sunting = null;
 const adm = () => saya?.peran === 'admin';
 // Fitur bawaan dari fitur.js, ditambah menu yang dibuat admin lewat website.
@@ -28,8 +28,8 @@ let menuku = [], dimuat = false; // dimuat: daftar menu dari server sudah diteri
 const TINGKAT = ['tidak', 'lihat', 'isi'];
 function aturAkses(akses, kunci, area) { if (akses[kunci]) return akses[kunci]; const b = (area ? [area] : UNIT.map(u => u.id)).map(u => akses['baru-' + u]).filter(Boolean).map(x => TINGKAT.indexOf(x)); return b.length ? TINGKAT[Math.min(...b)] : ''; }
 const kunciFitur = (f, area) => f.id === 'agenda' ? 'agenda-' + area : 'f-' + f.id;
-const aksesFitur = (f, area) => adm() ? 'isi' : aturAkses(saya.akses || {}, kunciFitur(f, area), f.id === 'agenda' ? area : '') || 'isi';
-const boleh = () => [...(saya === TAMU ? [] : FITUR).filter(f => (!f.khusus || f.khusus === saya.peran) && UNIT.some(u => aksesFitur(f, u.id) !== 'tidak')), ...menuku.map(m => ({ ...m, menu: m, ikon: { tabel: 'tabel', sistem: 'sistem' }[m.tipe] || 'dokumen' }))];
+const aksesFitur = (f, area) => adm() ? 'isi' : saya === TAMU ? (TAMU.akses[kunciFitur(f, area)] === 'lihat' ? 'lihat' : 'tidak') : aturAkses(saya.akses || {}, kunciFitur(f, area), f.id === 'agenda' ? area : '') || 'isi';
+const boleh = () => [...FITUR.filter(f => (!f.khusus || f.khusus === saya.peran) && UNIT.some(u => aksesFitur(f, u.id) !== 'tidak')), ...menuku.map(m => ({ ...m, menu: m, ikon: { tabel: 'tabel', sistem: 'sistem' }[m.tipe] || 'dokumen' }))];
 
 // Area yang sedang dipilih. Ini hanya mengatur tampilan; hak akses tetap diatur per menu dan per akun.
 let unit = UNIT[0].id; try { const u = localStorage.getItem('aph-unit'); if (UNIT.some(x => x.id === u)) unit = u; } catch {}
@@ -83,9 +83,10 @@ async function muatAwal() {
     const sebagai = saya.username, r = await api('awal'); if (saya.username !== sebagai) return;
     const buka = laci; dimuat = true;
     if (r.akun) SESI.tulis({ ...SESI.baca(), akun: r.akun, menu: r.menu });
-    else try { localStorage.setItem('aph-umum', JSON.stringify({ menu: r.menu, post: r.post })); } catch {}
+    else try { localStorage.setItem('aph-umum', JSON.stringify({ menu: r.menu, post: r.post, tamu: r.tamu })); } catch {}
     terimaPost(r.post);
-    if (JSON.stringify([saya, menuku]) !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); }
+    const dulu = JSON.stringify([saya, menuku]); if (!r.akun) TAMU.akses = r.tamu || {};
+    if (dulu !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); } else if (!r.akun && $('masuk').hidden && /^#agenda/.test(location.hash)) rute();
     const g = KATEGORI.find(g => g.id === buka); if (g && $('masuk').hidden) bukaLaci(g, [...$('tab').children].find(b => b.dataset.id === g.id));
   } catch (e) { if (e.kode === 'SESI') layarMasuk(e.message); else { $('kabar').textContent = ''; $('epost').textContent = e.message; } }
 }
@@ -136,7 +137,7 @@ function tandaiMenu(h, f) {
 }
 function rute() {
   if (!$('masuk').hidden) return;
-  let [h, folder] = location.hash.slice(1).split('/'); h ||= 'beranda'; if (h === 'akun') { h = 'setting'; folder = 'akun'; } if (h === 'agenda' && saya === TAMU) return layarMasuk('Masuk dulu untuk membuka agenda.'); const f = boleh().find(f => f.id === h);
+  let [h, folder] = location.hash.slice(1).split('/'); h ||= 'beranda'; if (h === 'akun') { h = 'setting'; folder = 'akun'; } const f = boleh().find(f => f.id === h); if (h === 'agenda' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka agenda.');
   const post = /^post-/.test(h), tulis = h === 'tulis' && saya.posting;
   if (!f && !post && !tulis && !(h === 'setting' && saya !== TAMU)) h = 'beranda';
   $('kerangka').classList.remove('terbuka'); tutupLaci();
@@ -207,11 +208,34 @@ setInterval(jam, 10000);
 
 // ---- setting: kelola akun (admin) dan ganti password dalam satu halaman
 function bukaSetting(bagian) {
-  const akun = adm() && bagian !== 'sandi'; $('setpilih').hidden = !adm();
-  for (const b of $('setpilih').children) b.setAttribute('aria-pressed', (b.dataset.set === 'akun') === akun);
-  $('h-akun').hidden = !akun; $('fsandi').hidden = akun; $('fsandi').reset(); $('esandi').textContent = ''; if (akun) muatAkun();
+  const ke = !adm() || bagian === 'sandi' ? 'sandi' : bagian === 'tamu' ? 'tamu' : 'akun', akun = ke === 'akun'; $('setpilih').hidden = !adm();
+  for (const b of $('setpilih').children) b.setAttribute('aria-pressed', b.dataset.set === ke);
+  $('h-akun').hidden = !akun; $('fsandi').hidden = ke !== 'sandi'; $('ftamu').hidden = ke !== 'tamu'; if (ke === 'tamu') muatTamu(); $('fsandi').reset(); $('esandi').textContent = ''; if (akun) muatAkun();
 }
 for (const b of $('setpilih').children) b.onclick = () => { location.hash = 'setting/' + b.dataset.set; };
+
+// ---- akses tanpa login: admin memilih menu yang bisa dilihat pengunjung
+let aturTamu = null;
+async function muatTamu() {
+  $('etamu').textContent = ''; $('itamu').replaceChildren(el('p', 'Memuat…', 'info')); $('btamu').disabled = true;
+  try { aturTamu = await api('tamuDaftar'); gambarTamu(); $('btamu').disabled = false; } catch (e) { $('itamu').textContent = ''; gagalApi(e, 'etamu'); }
+}
+function gambarTamu() {
+  const w = $('itamu'), info = new Map(aturTamu.menu.map(m => [m.id, m])), nmUnit = u => UNIT.find(x => x.id === u)?.nama || 'HPAL dan ONC'; w.textContent = '';
+  const semua = [...FITUR.filter(f => !f.khusus).flatMap(f => f.id === 'agenda' ? UNIT.map(u => ({ kategori: f.kategori, id: 'agenda-' + u.id, nama: f.nama + ' ' + u.nama, ket: 'Semua kegiatan dan PIC di area ini', buka: aturTamu.fitur['agenda-' + u.id] === 'lihat' })) : [{ kategori: f.kategori, id: 'f-' + f.id, nama: f.nama, ket: 'HPAL dan ONC', buka: aturTamu.fitur['f-' + f.id] === 'lihat' }]),
+    ...menuku.filter(m => info.has(m.id)).map(m => { const i = info.get(m.id); return { kategori: m.kategori, id: m.id, nama: m.nama, tipe: m.tipe, khusus: i.khusus, buka: i.buka, ket: nmUnit(m.unit) + '. ' + (i.khusus ? 'Khusus admin, jadi tidak bisa dibuka tanpa login' : m.tipe === 'dokumen' ? (i.publik ? i.publik + ' dokumen berakses "Semua orang" yang terlihat' : 'Belum ada dokumen berakses "Semua orang", jadi belum terlihat') : m.tipe === 'tabel' ? 'Seluruh isi tabel terlihat' : 'Seluruh isi sistem terlihat, tanpa bisa mengisi') }; })];
+  for (const g of KATEGORI) {
+    const d = semua.filter(x => x.kategori === g.id); if (!d.length) continue; w.append(el('h4', g.nama));
+    for (const x of d) { const l = el('label', '', 'saklar'), t = el('span', x.nama), i = el('input'); t.append(el('small', x.ket)); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = x.buka; i.disabled = !!x.khusus; i.dataset.kunci = x.id; i.dataset.nama = x.nama; i.dataset.awal = x.buka ? '1' : ''; if (x.tipe === 'sistem' || x.tipe === 'tabel') i.dataset.data = '1'; l.append(t, i); w.append(l); }
+  }
+}
+$('ttutup').onclick = () => { for (const i of $('itamu').querySelectorAll('input:not(:disabled)')) i.checked = false; };
+$('ftamu').onsubmit = async e => {
+  e.preventDefault(); const ubah = [...$('itamu').querySelectorAll('input')].filter(i => i.checked !== !!i.dataset.awal), data = ubah.filter(i => i.checked && i.dataset.data).map(i => i.dataset.nama);
+  if (!ubah.length) return kabari('Tidak ada yang diubah.');
+  if (data.length && !await yakin('Buka tanpa login?', data.join(', ') + ' akan bisa dilihat siapa pun di internet yang membuka website ini, termasuk nama dan data karyawan di dalamnya. Link sistem yang sudah pernah dibuka pengunjung bisa tetap mereka simpan walaupun menunya ditutup lagi.', 'Ya, buka')) return;
+  proses(e.target, 'etamu', async () => { aturTamu = await api('tamuSimpan', { atur: Object.fromEntries(ubah.map(i => [i.dataset.kunci, i.checked ? 'lihat' : 'tidak'])) }); gambarTamu(); kabari('Akses tanpa login disimpan.'); });
+};
 
 // ---- kelola akun
 async function muatAkun() {
@@ -299,7 +323,7 @@ function mulai() {
   if (s0?.token && s0.akun) {
     menuku = s0.menu || []; layarUtama(s0.akun); muatAwal();
   } else {
-    try { const u = JSON.parse(localStorage.getItem('aph-umum')); if (u) { menuku = u.menu; terimaPost(u.post); } } catch {}
+    try { const u = JSON.parse(localStorage.getItem('aph-umum')); if (u) { menuku = u.menu; TAMU.akses = u.tamu || {}; terimaPost(u.post); } } catch {}
     layarUtama(TAMU); muatAwal();
   }
   jam();
