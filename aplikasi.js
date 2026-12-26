@@ -9,6 +9,8 @@ const IKON = {
   sistem: 'M3 4h18v12H3zM9 20h6M12 16v4M7 12v-2M11 12V8M15 12v-3', penuh: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', ulang: 'M20 11a8 8 0 1 0-2.500 6.500M20 5v6h-6', kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', jeda: 'M8 5v14M16 5v14', putar: 'M7 4l13 8-13 8z',
   rumah: 'M4 21V10l8-7 8 7v11h-6v-6h-4v6z', orang: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0z',
   gembok: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', keluar: 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9', lipat: 'M14 6l-6 6 6 6M20 6v12', menu: 'M4 7h16M4 12h16M4 17h16',
+  panah: 'M5 9l7 7 7-7', 'k-alat': 'M14.500 6.500a4.500 4.500 0 0 1 6-1.500l-3 3 1.500 1.500 3-3a4.500 4.500 0 0 1-6.500 5.500L8 19.500a2 2 0 0 1-3.500-3.500l8-7.500a4.500 4.500 0 0 1 2-2z', 'k-management': 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20a7 7 0 0 1 14 0zM16 4.500a3.500 3.500 0 0 1 0 6.500M18.500 14a7 7 0 0 1 3.500 6h-3',
+  'k-safety': 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5', 'k-operasional': 'M3 21V10l6 4v-4l6 4V4h5v17zM7 17h2M13 17h2', 'k-dokumen': 'M3 6h6l2 3h10v11H3z',
 };
 const ik = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ik'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', IKON[n] || IKON.link); s.append(p); return s; };
 const el = (tag, teks = '', kelas = '') => { const e = document.createElement(tag); e.textContent = teks; if (kelas) e.className = kelas; return e; };
@@ -100,10 +102,19 @@ function rapikanUnit() {
 function gambarMenu() {
   rapikanUnit();
   const m = $('menu'); m.textContent = '';
-  const tambah = (id, ikon, nama) => { const x = el('a'); x.href = '#' + id; x.title = nama; x.append(ik(ikon), el('span', nama)); m.append(x); };
-  tambah('beranda', 'rumah', 'Beranda');
-  for (const [g, daftar] of kelompok()) { m.append(el('p', g.nama)); daftar.forEach(f => tambah(f.id, f.ikon, f.nama)); }
+  const tambah = (ke, id, ikon, nama) => { const x = el('a'); x.href = '#' + id; x.title = nama; x.append(ik(ikon), el('span', nama)); ke.append(x); };
+  tambah(m, 'beranda', 'rumah', 'Beranda');
+  for (const [g, daftar] of kelompok()) {
+    const b = el('button'), isi = el('div'), dalam = el('div'); b.type = 'button'; b.className = 'gm'; b.dataset.grup = g.id; b.title = g.nama; isi.className = 'gisi'; isi.id = 'gisi-' + g.id;
+    b.setAttribute('aria-controls', isi.id); b.append(ik('k-' + g.id), el('span', g.nama), ik('panah')); isi.append(dalam); daftar.forEach(f => tambah(dalam, f.id, f.ikon, f.nama)); m.append(b, isi);
+    // Saat menu dikecilkan, ikon kategori melebarkan menu lalu membukanya.
+    b.onclick = () => { const sempit = $('samping').offsetWidth < 120; if (sempit) kecil(false); grupBuka = !sempit && grupBuka === g.id ? '' : g.id; aturGrup(); };
+  }
+  aturGrup();
 }
+/** Menu samping: hanya satu kategori yang terbuka. */
+let grupBuka = '';
+function aturGrup() { for (const b of $('menu').querySelectorAll('.gm')) { const y = b.dataset.grup === grupBuka; b.setAttribute('aria-expanded', y); b.nextSibling.classList.toggle('buka', y); } }
 $('unit').append(...UNIT.map(u => { const b = el('button', u.nama); b.type = 'button'; b.dataset.id = u.id; b.onclick = () => gantiUnit(u.id); return b; }));
 function pilihUnit(u) {
   unit = u; try { localStorage.setItem('aph-unit', u); } catch {}
@@ -118,6 +129,8 @@ function gantiUnit(u) {
 }
 function tandaiMenu(h, f) {
   for (const a of $('menu').querySelectorAll('a')) a.hash === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  if (f?.id !== tandaiMenu.akhir) { tandaiMenu.akhir = f?.id; grupBuka = f?.kategori || ''; aturGrup(); }
+  for (const b of $('menu').querySelectorAll('.gm')) b.classList.toggle('kini', b.dataset.grup === f?.kategori);
   h === 'setting' ? $('bset').setAttribute('aria-current', 'page') : $('bset').removeAttribute('aria-current');
   for (const b of $('tab').children) b.classList.toggle('kini', b.dataset.id === f?.kategori);
 }
