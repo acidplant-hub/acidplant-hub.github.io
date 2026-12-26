@@ -111,20 +111,29 @@ function gambarMenu() {
     // Saat menu dikecilkan, ikon kategori melebarkan menu lalu membukanya.
     b.onclick = () => { const sempit = $('samping').offsetWidth < 120; if (sempit) kecil(false); grupBuka = !sempit && grupBuka === g.id ? '' : g.id; aturGrup(); };
   }
-  aturGrup();
+  aturGrup(); gambarBawah();
+}
+/** Khusus HP: bilah navigasi di bawah dan pintasan ikon di Beranda. Di PC keduanya disembunyikan lewat gaya.css. */
+function gambarBawah() {
+  const roster = boleh().find(f => f.menu?.tipe === 'sistem' && /roster/i.test(f.nama)), isi = [['beranda', 'rumah', 'Beranda'], boleh().some(f => f.id === 'agenda') && ['agenda', FITUR.find(f => f.id === 'agenda').ikon, 'Agenda'], ['', 'menu', 'Menu'], roster && [roster.id, 'k-management', 'Roster'], saya === TAMU ? ['', 'orang', 'Masuk'] : ['setting', 'atur', 'Setting']].filter(Boolean);
+  $('bawah').replaceChildren(...isi.map(([id, i, nama]) => { const x = el(id ? 'a' : 'button'); if (id) x.href = '#' + id; else { x.type = 'button'; x.onclick = nama === 'Masuk' ? () => layarMasuk() : () => $('kerangka').classList.contains('terbuka') ? $('tirai').click() : $('buka').click(); } x.append(ik(i), el('span', nama)); return x; }));
+  const d = tampil(), k = d.slice(0, d.length > 8 ? 7 : 8).map(f => { const x = el('a'); x.href = '#' + f.id; x.append(ik(f.ikon), el('span', f.nama)); return x; });
+  if (d.length > 8) { const x = el('button'); x.type = 'button'; x.onclick = () => $('buka').click(); x.append(ik('menu'), el('span', 'Semua menu')); k.push(x); } $('pintas').replaceChildren(...k);
 }
 /** Menu samping: hanya satu kategori yang terbuka. */
 let grupBuka = '';
 function aturGrup() { for (const b of $('menu').querySelectorAll('.gm')) { const y = b.dataset.grup === grupBuka; b.setAttribute('aria-expanded', y); b.nextSibling.classList.toggle('buka', y); } }
-$('unit').append(...UNIT.map(u => { const b = el('button', u.nama); b.type = 'button'; b.dataset.id = u.id; b.onclick = () => gantiUnit(u.id); return b; }));
+for (const w of [$('unit'), $('unit2')]) w.append(...UNIT.map(u => { const b = el('button', u.nama); b.type = 'button'; b.dataset.id = u.id; b.onclick = () => gantiUnit(u.id); return b; }));
 function pilihUnit(u) {
   unit = u; try { localStorage.setItem('aph-unit', u); } catch {}
-  $('unit').style.setProperty('--ke', UNIT.findIndex(x => x.id === u)); for (const b of $('unit').children) b.setAttribute('aria-pressed', b.dataset.id === u);
+  $('unit').style.setProperty('--ke', UNIT.findIndex(x => x.id === u)); for (const b of document.querySelectorAll('#unit button,#unit2 button')) b.setAttribute('aria-pressed', b.dataset.id === u);
 }
 pilihUnit(unit);
 function gantiUnit(u) {
   if (u === unit) return; const buka = laci; pilihUnit(u); gambarMenu(); gambarTab();
   const h = location.hash.slice(1).split('/')[0] || 'beranda', f = boleh().find(f => f.id === h);
+  // Dari lembar menu HP: halaman tetap, hanya daftar menunya yang berganti.
+  if (f && !cocok(f) && $('kerangka').classList.contains('terbuka')) return tandaiMenu(h, f);
   if (f && !cocok(f)) { location.hash = 'beranda'; return; }
   tandaiMenu(h, f); if (h === 'agenda') gambarAgenda(); const g = KATEGORI.find(g => g.id === buka); if (g) bukaLaci(g, [...$('tab').children].find(b => b.dataset.id === g.id));
 }
@@ -132,6 +141,7 @@ function tandaiMenu(h, f) {
   for (const a of $('menu').querySelectorAll('a')) a.hash === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (f?.id !== tandaiMenu.akhir) { tandaiMenu.akhir = f?.id; grupBuka = f?.kategori || ''; aturGrup(); }
   for (const b of $('menu').querySelectorAll('.gm')) b.classList.toggle('kini', b.dataset.grup === f?.kategori);
+  for (const a of $('bawah').querySelectorAll('a')) a.hash === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   h === 'setting' ? $('bset').setAttribute('aria-current', 'page') : $('bset').removeAttribute('aria-current');
   for (const b of $('tab').children) b.classList.toggle('kini', b.dataset.id === f?.kategori);
 }
@@ -144,6 +154,7 @@ function rute() {
   // Link langsung ke menu area lain: sakelarnya ikut pindah.
   if (f && !cocok(f)) { pilihUnit(f.menu ? f.menu.unit : UNIT.find(u => cocokDi(f, u.id)).id); gambarMenu(); gambarTab(); }
   tandaiMenu(h, f);
+  $('merek2').textContent = f ? f.nama : h === 'setting' ? 'Setting' : h === 'agenda' ? 'Agenda' : post ? 'Postingan' : tulis ? 'Tulis postingan' : 'Acid Plant Official';
   document.title = (f ? f.nama : h === 'setting' ? 'Setting' : 'Beranda') + ' | Acid Plant Official';
   // Di beranda, tab berada di laut bawah gambar. Di halaman alat, tab pindah ke bar atas.
   const rumah = h === 'beranda'; $('kerangka').classList.toggle('rumah', rumah);
@@ -194,6 +205,10 @@ try { kecil(localStorage.getItem('aph-menu') === '1'); } catch {}
 $('lipat').onclick = () => { const v = !$('kerangka').classList.contains('kecil'); kecil(v); try { localStorage.setItem('aph-menu', v ? '1' : '0'); } catch {} };
 $('buka').onclick = () => { tutupLaci(); $('kerangka').classList.add('terbuka'); $('menu').querySelector('a').focus(); };
 $('tirai').onclick = () => $('kerangka').classList.remove('terbuka');
+// HP: lembar menu bisa ditutup dengan menggesernya ke bawah.
+{ const s = $('samping'); let y0 = null, d = 0; s.addEventListener('touchstart', e => { y0 = s.scrollTop <= 0 && $('kerangka').classList.contains('terbuka') ? e.touches[0].clientY : null; d = 0; }, { passive: true });
+  s.addEventListener('touchmove', e => { if (y0 === null) return; d = e.touches[0].clientY - y0; if (d > 0) { s.style.transition = 'none'; s.style.transform = `translateY(${d}px)`; } }, { passive: true });
+  const lepas = () => { s.style.transition = s.style.transform = ''; if (y0 !== null && d > 90) $('tirai').click(); y0 = null; }; s.addEventListener('touchend', lepas); s.addEventListener('touchcancel', lepas); }
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; $('kerangka').classList.remove('terbuka'); if (laci) { const b = $('tab').querySelector('[aria-expanded=true]'); tutupLaci(); b?.focus(); } });
 function jam() {
   // Jam, sapaan, dan langit mengikuti perangkat yang membuka. Agenda dan data kantor tetap WIT.

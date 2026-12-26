@@ -1,0 +1,53 @@
+/* Tampilan HP, dibuat seperti aplikasi. File ini hanya dipakai di layar kecil, jadi tampilan PC tidak berubah. */
+*{-webkit-tap-highlight-color:transparent}button,a,label,select{touch-action:manipulation}
+#kerangka,#kerangka.kecil{grid-template-rows:auto minmax(0,1fr) auto}
+/* bilah atas: judul halaman */
+#bar,.rumah #bar{display:flex;min-height:52px;padding:4px 16px;gap:10px;box-shadow:0 1px 6px #001f1a40}
+#bar b{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19px;font-weight:700}
+#buka,#bar #tab,#bar #kemasuk,.rumah #laut{display:none}
+.alat #bar{padding-right:calc(var(--aksi,3)*44px + 14px)}
+#unit button{min-height:36px}#ruang{scrollbar-width:none;overflow-y:auto;overscroll-behavior-y:contain}
+/* bilah navigasi bawah */
+#bawah{grid-area:3/1;display:flex;background:light-dark(#fff,#12211d);border-top:1px solid var(--line);z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+#bawah a,#bawah button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;min-height:62px;padding:6px 2px;border:0;background:none;color:var(--mut);font:600 12.5px/1.2 "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer}
+#bawah svg{box-sizing:content-box;width:24px;height:24px;padding:3px 16px;border-radius:16px;transition:background .2s}
+#bawah [aria-current]{color:light-dark(#00463c,#f5d938)}#bawah [aria-current] svg{background:var(--sulfur);color:#00352d}#bawah :active svg{background:light-dark(#dfe9e4,#24382f)}
+/* lembar menu */
+#samping{inset:auto 0 0;width:auto;max-height:88dvh;padding:26px 16px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;transform:translateY(102%);transition:transform .3s cubic-bezier(.2,.85,.25,1),visibility .3s;z-index:6;display:block;overscroll-behavior:contain}
+#samping::before{content:"";position:absolute;top:10px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#ffffff66}.terbuka #tirai{z-index:5}
+#samping .merek{display:none}#unit2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#00332b}
+#samping #unit2 button{justify-content:center;min-height:44px;margin:0;padding:0;border-radius:11px;font-weight:600;font-size:16px}#samping #unit2 [aria-pressed=true]{background:var(--sulfur);color:#00352d}
+#menu{margin:0;padding:0}#menu>a{display:none!important}#samping #menu .gm{min-height:0;margin:20px 0 8px;padding:0;pointer-events:none;color:#bcd6cd;font-weight:600;font-size:14px}#samping .gm .ik{display:none}#menu .gm span{width:auto;flex:1}#menu .gm:not(:has(+.gisi a)){display:none}
+.gisi,.kecil .gisi{display:block;visibility:inherit;transition:none}.gisi>div{margin:0;border:0;overflow:visible;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+#menu .gisi a{flex-direction:column;justify-content:flex-start;width:auto;margin:0;padding:12px 4px 10px;gap:8px;min-height:96px;border-radius:14px;background:#ffffff14;text-align:center;font-size:13.5px;line-height:1.25;white-space:normal}#menu .gisi a span,.kecil #menu .gisi a span{width:100%;opacity:1;overflow-wrap:anywhere}#menu .gisi .ik{width:28px;height:28px}#menu .gisi a[aria-current]{background:var(--sulfur)}
+#samping>button,#samping>a{min-height:50px;padding:0 6px;font-size:16px}#btema{margin-top:18px!important;border-top:1px solid #ffffff2e!important;border-radius:0!important}.kecil #samping>*>span{opacity:1}
+/* beranda */
+.rumah #ruang{grid-row:2}.hero h1{font-size:26px}.hero p{font-size:16px;margin-top:4px}.hero .teks{padding:18px 16px 12px}.hero time{font-size:14.5px}.hero #gambar2{height:150px}.hero #unit{margin:0 0 4px 16px}
+.isih{padding:18px 16px 28px}.isih h2{font-size:21px}
+#pintas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px;margin-bottom:26px}#pintas a,#pintas button{display:grid;justify-items:center;align-content:start;gap:7px;padding:0;border:0;background:none;color:inherit;font:600 12.5px/1.25 "IBM Plex Sans",sans-serif;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+#pintas svg{box-sizing:border-box;width:58px;height:58px;padding:15px;border-radius:18px;background:var(--deep);color:var(--sulfur)}#pintas :active svg{filter:brightness(1.3)}#pintas:empty{display:none}
+/* tombol dan isian seukuran jari. Huruf 16px mencegah layar membesar sendiri saat mengetik. */
+.tb{min-height:48px;border-radius:12px}.ikn{width:48px;padding:0}input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea{min-height:48px;border-radius:12px;font-size:16px!important}
+.kep{gap:10px}.kep>.tb.utama{flex:1 1 auto}.kep input[type=search]{flex:1 1 100%;max-width:none;width:100%}
+.kartu,.pos{border-radius:16px}.pilih{border-radius:12px}.pilih button{min-height:44px;padding:0 12px;border-radius:9px;font-size:15px;line-height:1.2}
+/* sistem: tombolnya naik ke bilah atas, supaya isinya mendapat ruang penuh */
+.kepsis{min-height:0;padding:0;border:0}.kepsis h2{display:none}.kepsis:has(.pilih:not([hidden])){padding:6px 8px;border-bottom:1px solid var(--line)}.kepsis .pilih{flex:1;overflow-x:auto}.kepsis .pilih button{flex:1 0 auto}
+.kepsis .baris{position:fixed;top:4px;right:8px;z-index:4;gap:0}.kepsis .baris .tb{width:44px;min-height:44px;border:0;background:none;color:#fff}.kepsis .baris a.tb{display:none}
+:has(>:fullscreen) .baris{display:none}
+/* agenda */
+.agk .agj{flex:1 1 100%}.agj h2{flex:1;min-width:0;font-size:22px}.agt{width:100%}.agt .tb{flex:1}#agkat{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}#agkat button{flex:none;min-height:42px}.kal{border-radius:16px}.sel button{justify-content:center;padding-inline:2px}.acara{border-radius:14px;grid-template-columns:66px minmax(0,1fr) auto;gap:12px}
+#agtambah{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:2;flex:none;border-radius:18px;min-height:54px;padding:0 20px;box-shadow:0 6px 18px #001f1a59}#h-agenda{padding-bottom:96px}
+/* jendela menjadi lembar dari bawah */
+dialog:not(#dlihat,#dedit){width:100%!important;max-width:none;max-height:92dvh;margin:auto 0 0;padding:24px 18px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;overscroll-behavior:contain}dialog:not(#dlihat,#dedit)[open]{animation:naiklembar .28s cubic-bezier(.2,.85,.25,1)}@keyframes naiklembar{from{transform:translateY(60%)}}
+#drinci .pala{margin:-24px -18px 0;padding:24px 18px}dialog .baris>.tb{flex:1 1 auto}#dlihat,#dedit{width:100vw!important;height:100dvh;max-height:none;border-radius:0;padding:14px}
+#dyakin{margin:auto auto;width:calc(100% - 40px)!important;border-radius:22px!important;padding:22px!important}
+/* setting */
+#setpilih{display:flex}#setpilih button{flex:1;padding:0 6px}#h-setting>.kep:first-child h2,#h-setting>h2{display:none}.saklar{min-height:66px}#h-akun tr{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+@media(max-height:500px){#bar,.rumah #bar{min-height:46px}#bawah a,#bawah button{min-height:44px;grid-auto-flow:column;gap:6px}#bawah svg{padding:3px 8px}}
+@media(prefers-reduced-motion:reduce){#samping,dialog{transition:none!important;animation:none!important}}
+/* halaman menu */
+#mjudul{display:none}#h-menu .kep>div{width:100%}#h-menu .kep .tb{flex:1 1 auto;justify-content:center}#mcari{width:100%;max-width:none}.agj h2{font-size:20px!important;white-space:nowrap}#agkini{padding:0 12px}#setpilih{width:100%}#setpilih button{font-size:14px}
+#h-akun tr{column-gap:10px}#h-akun td:nth-child(n+2):nth-child(-n+4){font-size:14px;color:var(--mut);padding:1px 0}
+.alat #bar b{font-size:16.5px;line-height:1.12;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.agj h2{font-size:18.5px!important}
+#h-akun tr{grid-template-columns:auto auto minmax(0,1fr) auto}#h-akun td:first-child{grid-column:1/4}#h-akun td:nth-child(4){grid-column:auto}#h-akun td:last-child{grid-area:1/4/3/5}
+@media(max-height:500px){#bawah a,#bawah button{display:flex;align-items:center;justify-content:center}.kepsis .baris{top:1px}}
