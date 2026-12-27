@@ -123,10 +123,11 @@ function gambarBawah() {
 /** Menu samping: hanya satu kategori yang terbuka. */
 let grupBuka = '';
 function aturGrup() { for (const b of $('menu').querySelectorAll('.gm')) { const y = b.dataset.grup === grupBuka; b.setAttribute('aria-expanded', y); b.nextSibling.classList.toggle('buka', y); } }
-for (const w of [$('unit'), $('unit2')]) w.append(...UNIT.map(u => { const b = el('button', u.nama); b.type = 'button'; b.dataset.id = u.id; b.onclick = () => gantiUnit(u.id); return b; }));
+for (const w of [$('unit'), $('unit2'), $('untamu')]) w.append(...UNIT.map(u => { const b = el('button', u.nama); b.type = 'button'; b.dataset.id = u.id; b.onclick = () => gantiUnit(u.id); return b; }));
 function pilihUnit(u) {
   unit = u; try { localStorage.setItem('aph-unit', u); } catch {}
-  $('unit').style.setProperty('--ke', UNIT.findIndex(x => x.id === u)); for (const b of document.querySelectorAll('#unit button,#unit2 button')) b.setAttribute('aria-pressed', b.dataset.id === u);
+  $('unit').style.setProperty('--ke', UNIT.findIndex(x => x.id === u)); for (const b of document.querySelectorAll('#unit button,#unit2 button,#untamu button')) b.setAttribute('aria-pressed', b.dataset.id === u);
+  saringTamu();
 }
 pilihUnit(unit);
 function gantiUnit(u) {
@@ -237,14 +238,19 @@ async function muatTamu() {
 }
 function gambarTamu() {
   const w = $('itamu'), info = new Map(aturTamu.menu.map(m => [m.id, m])), nmUnit = u => UNIT.find(x => x.id === u)?.nama || 'HPAL dan ONC'; w.textContent = '';
-  const semua = [...FITUR.filter(f => !f.khusus).flatMap(f => f.id === 'agenda' ? UNIT.map(u => ({ kategori: f.kategori, id: 'agenda-' + u.id, nama: f.nama + ' ' + u.nama, ket: 'Semua kegiatan dan PIC di area ini', buka: aturTamu.fitur['agenda-' + u.id] === 'lihat' })) : [{ kategori: f.kategori, id: 'f-' + f.id, nama: f.nama, ket: 'HPAL dan ONC', buka: aturTamu.fitur['f-' + f.id] === 'lihat' }]),
-    ...menuku.filter(m => info.has(m.id)).map(m => { const i = info.get(m.id); return { kategori: m.kategori, id: m.id, nama: m.nama, tipe: m.tipe, khusus: i.khusus, buka: i.buka, ket: nmUnit(m.unit) + '. ' + (i.khusus ? 'Khusus admin, jadi tidak bisa dibuka tanpa login' : m.tipe === 'dokumen' ? (i.publik ? i.publik + ' dokumen berakses "Semua orang" yang terlihat' : 'Belum ada dokumen berakses "Semua orang", jadi belum terlihat') : m.tipe === 'tabel' ? 'Seluruh isi tabel terlihat' : 'Seluruh isi sistem terlihat, tanpa bisa mengisi') }; })];
+  const semua = [...FITUR.filter(f => !f.khusus).flatMap(f => f.id === 'agenda' ? UNIT.map(u => ({ kategori: f.kategori, id: 'agenda-' + u.id, unit: u.id, nama: f.nama + ' ' + u.nama, ket: 'Semua kegiatan dan PIC di area ini', buka: aturTamu.fitur['agenda-' + u.id] === 'lihat' })) : [{ kategori: f.kategori, id: 'f-' + f.id, nama: f.nama, ket: 'HPAL dan ONC', buka: aturTamu.fitur['f-' + f.id] === 'lihat' }]),
+    ...menuku.filter(m => info.has(m.id)).map(m => { const i = info.get(m.id); return { kategori: m.kategori, id: m.id, unit: m.unit, nama: m.nama, tipe: m.tipe, khusus: i.khusus, buka: i.buka, ket: nmUnit(m.unit) + '. ' + (i.khusus ? 'Khusus admin, jadi tidak bisa dibuka tanpa login' : m.tipe === 'dokumen' ? (i.publik ? i.publik + ' dokumen berakses "Semua orang" yang terlihat' : 'Belum ada dokumen berakses "Semua orang", jadi belum terlihat') : m.tipe === 'tabel' ? 'Seluruh isi tabel terlihat' : /pengajuan/i.test(m.nama) ? 'Formulir bisa diisi dan dikirim tanpa login' : 'Seluruh isi sistem terlihat, tanpa bisa mengisi') }; })];
   for (const g of KATEGORI) {
     const d = semua.filter(x => x.kategori === g.id); if (!d.length) continue; w.append(el('h4', g.nama));
-    for (const x of d) { const l = el('label', '', 'saklar'), t = el('span', x.nama), i = el('input'); t.append(el('small', x.ket)); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = x.buka; i.disabled = !!x.khusus; i.dataset.kunci = x.id; i.dataset.nama = x.nama; i.dataset.awal = x.buka ? '1' : ''; if (x.tipe === 'sistem' || x.tipe === 'tabel') i.dataset.data = '1'; l.append(t, i); w.append(l); }
+    for (const x of d) { const l = el('label', '', 'saklar'), t = el('span', x.nama), i = el('input'); t.append(el('small', x.ket)); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = x.buka; i.disabled = !!x.khusus; i.dataset.kunci = x.id; i.dataset.nama = x.nama; i.dataset.awal = x.buka ? '1' : ''; if (x.tipe === 'sistem' || x.tipe === 'tabel') i.dataset.data = '1'; l.dataset.unit = x.unit || ''; l.append(t, i); w.append(l); }
   }
+  saringTamu();
 }
-$('ttutup').onclick = () => { for (const i of $('itamu').querySelectorAll('input:not(:disabled)')) i.checked = false; };
+/** Hanya menu milik area yang sedang dipilih. Menu yang tampil di HPAL dan ONC muncul di keduanya, dengan satu pengaturan yang sama. */
+function saringTamu() {
+  let judul = null; for (const x of $('itamu').children) { if (x.tagName === 'H4') { judul = x; x.hidden = true; } else if (x.classList.contains('saklar')) { x.hidden = !!x.dataset.unit && x.dataset.unit !== unit; if (!x.hidden) judul.hidden = false; } }
+}
+$('ttutup').onclick = () => { for (const i of $('itamu').querySelectorAll('.saklar:not([hidden]) input:not(:disabled)')) i.checked = false; };
 $('ftamu').onsubmit = async e => {
   e.preventDefault(); const ubah = [...$('itamu').querySelectorAll('input')].filter(i => i.checked !== !!i.dataset.awal), data = ubah.filter(i => i.checked && i.dataset.data).map(i => i.dataset.nama);
   if (!ubah.length) return kabari('Tidak ada yang diubah.');
