@@ -168,6 +168,7 @@ function rute() {
   // Alat tetap terbuka di belakang layar, jadi isiannya tidak hilang saat pindah menu.
   if (f && !f.menu && !f.halaman && !bingkai[h]) { const i = bingkai[h] = el('iframe'); i.src = f.url; i.title = f.nama; $('ruang').append(i); }
   if (sistem && !bingkai[h]) bukaSistem(f.menu);
+  if (sistem && folder === 'kelola') bukaKelola(h);
   for (const id in bingkai) bingkai[id].hidden = id !== h;
   $('ruang').scrollTop = 0;
   if (h === 'setting') bukaSetting(folder); else if (h === 'agenda') bukaAgenda(folder); else if (post) bukaPost(h.slice(5)); else if (tulis) siapTulis(); else if (f?.menu && !sistem) bukaMenu(f.menu, folder);

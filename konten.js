@@ -356,7 +356,7 @@ $('ntambahlink').onclick = () => { barisLink(); $('ntautan').lastChild.firstChil
 const daftarLink = () => [...$('ntautan').children].map(b => { const [n, u] = b.querySelectorAll('input'); return { n: n.value.trim(), u: u.value.trim() }; }).filter(x => x.u);
 /** Link LMS (…/exec?tampilan=lms&k=…) dibuka dengan halaman alat/lms di website ini. Link lain dibuka apa adanya. */
 /** Dashboard HTML milik website untuk sistem yang link-nya memuat ?tampilan=… */
-const DASBOR = { lms: 'alat/lms/index.html?v=7#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=18#', pengajuan: 'alat/pengajuan/index.html?v=1#' };
+const DASBOR = { lms: 'alat/lms/index.html?v=8#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=18#', pengajuan: 'alat/pengajuan/index.html?v=1#' };
 const alamatSistem = u => { const t = /^https:\/\/script\.google\.com\/[^?]+\/exec\?tampilan=(lms|inventory|roster|pengajuan)&/.exec(u); return t ? DASBOR[t[1]] + encodeURIComponent(u) : u; };
 /** Menampilkan sistem lain (web app Google) di dalam halaman, satu tombol per link. Alamatnya baru diminta saat menunya dibuka. */
 async function bukaSistem(m, awal = 0) {
@@ -388,6 +388,15 @@ addEventListener('message', async e => {
     try { const { tautan } = await api('sistemBuka', { id: m.id }); if (!masih()) return jawab(''); if (tautan.some(t => /[?&]tampilan=lms(&|$)/.test(t.u))) { location.hash = '#' + m.id; return; } } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); if (!masih()) return jawab(''); }
   }
   jawab('Menu Leave Management System tidak ditemukan, atau akun ini belum diberi akses.');
+});
+/** Notifikasi pengajuan cuti membuka LMS langsung di Manage Employee Leave (#idmenu/kelola). LMS yang baru dimuat memberi tahu saat sudah siap. */
+const mintaKelola = {};
+function bukaKelola(id) { mintaKelola[id] = true; history.replaceState(null, '', '#' + id); bingkai[id]?.querySelectorAll('iframe').forEach(f => f.contentWindow?.postMessage({ bukaKelola: true }, location.origin)); }
+addEventListener('message', e => {
+  if (e.origin !== location.origin) return; const id = Object.keys(bingkai).find(k => [...bingkai[k].querySelectorAll('iframe')].some(f => f.contentWindow === e.source)); if (!id) return;
+  if (e.data?.kelola === 'siap' && mintaKelola[id]) e.source.postMessage({ bukaKelola: true }, location.origin);
+  if (e.data?.kelola === 'terbuka') delete mintaKelola[id];
+  if (e.data?.kelola === 'notifikasi' && saya !== TAMU) { dariLms = true; $('agnotif').click(); }
 });
 /** Halaman sistem memberi tahu bahwa izinnya sudah berakhir (dibuka lebih dari 6 jam). Link-nya diminta ulang; kalau sesi website juga habis, muncul layar masuk. */
 const baruDibuka = {};
