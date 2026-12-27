@@ -54,3 +54,6 @@ dialog:not(#dlihat,#dedit){width:100%!important;max-width:none;max-height:92dvh;
 
 /* tombol install aplikasi */
 .pasang{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;margin-bottom:20px;border:1px solid var(--line);border-radius:18px}.pasang img{width:48px;height:48px;border-radius:12px}.pasang b,.pasang span{display:block}.pasang span{font-size:13px;line-height:1.35;color:var(--mut)}#dpasang ol{margin:14px 0 20px;padding-left:22px;line-height:1.55}#dpasang li{margin:6px 0}#dpasang p{margin-top:8px}
+/* bilah pengaturan tulisan: dua baris, semua tombol langsung terlihat */
+.bilah{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;padding:6px;margin:0 -8px 12px;border-radius:14px}.bilah button,.warnat{width:100%;height:42px}.bilah>select{grid-column:span 2}.bilah select{width:100%;height:42px;font-size:16px}.bilah .lanjut{grid-column:1/-1}.kaya{padding:10px 12px}
+#wlihat:not(.penuhi) :is(#ilihat:has(.halpdf),#ilihat:has(>img,>canvas,>pre),#ilihat iframe){height:calc(100dvh - 116px)}

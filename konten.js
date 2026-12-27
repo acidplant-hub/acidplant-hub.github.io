@@ -62,7 +62,7 @@ const KANTOR = /^(docx?|xlsx?|pptx?)$/; // ditampilkan sebagai PDF yang disiapka
 async function lihatBerkas(id, nama, bolehUnduh = true) {
   const kantor = KANTOR.test(ext(nama)), t = kantor ? TIPE.pdf : TIPE[ext(nama)], d = $('dlihat'), isi = $('ilihat'), sesi = d.sesi = {}, masih = () => d.open && d.sesi === sesi; let f;
   const info = s => { if (masih()) isi.replaceChildren(el('p', s)); }, persen = p => info('Membuka file… ' + Math.round(p * 100) + '%');
-  $('jlihat').textContent = nama; $('blunduh').hidden = !kantor || !bolehUnduh; $('klihat').hidden = bolehUnduh; isi.classList.toggle('kunci', !bolehUnduh); if (!d.open) d.showModal(); info('Membuka file…');
+  $('jlihat').textContent = nama; $('blunduh').hidden = !kantor || !bolehUnduh; $('klihat').hidden = bolehUnduh; isi.classList.toggle('kunci', !bolehUnduh); d.akun = saya; mulaiZoom(false); if (!d.open) d.showModal(); info('Membuka file…');
   $('blunduh').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { unduh(await ambilBerkas(id)); } catch (x) { gagalApi(x); } b.disabled = false; };
   try {
     let v = ''; if (kantor) { info('Menyiapkan tampilan dokumen. Saat pertama dibuka bisa sampai satu menit.'); v = (await api('berkasPdf', { id })).v || '1'; }
@@ -71,9 +71,9 @@ async function lihatBerkas(id, nama, bolehUnduh = true) {
   if (!masih()) return;
   $('blunduh').hidden = !bolehUnduh;
   if (!t) return info('File ini dibuka dengan aplikasi di perangkat. Tekan Unduh.');
-  if (t.startsWith('image/')) { const i = await muatGambar(f.url); i.alt = nama; if (masih()) isi.replaceChildren(bolehUnduh ? i : kanvas(i, 2400)); }
-  else if (t === 'text/plain') isi.replaceChildren(el('pre', await f.blob.text()));
-  else if (bolehUnduh && navigator.pdfViewerEnabled !== false) { const i = el('iframe'); i.title = nama; i.src = f.url; isi.replaceChildren(i); }
+  if (t.startsWith('image/')) { const i = await muatGambar(f.url); i.alt = nama; if (masih()) { isi.replaceChildren(bolehUnduh ? i : kanvas(i, 3200)); mulaiZoom(); } }
+  else if (t === 'text/plain') { const p = el('pre', await f.blob.text()); if (masih()) { isi.replaceChildren(p); mulaiZoom(); } }
+  else if (bolehUnduh && navigator.pdfViewerEnabled !== false && matchMedia('(hover:hover) and (pointer:fine)').matches) { const i = el('iframe'); i.title = nama; i.src = f.url; isi.replaceChildren(i); }
   else try { await tampilPdf(f.blob, isi, masih); } catch (e) { console.error(e); info(bolehUnduh ? 'PDF ini tidak bisa ditampilkan di sini. Tekan Unduh.' : 'PDF ini tidak bisa ditampilkan di browser ini.'); }
 }
 /** Penampil PDF milik web sendiri, tanpa tombol simpan dan cetak. Dipakai untuk dokumen terkontrol dan browser HP. */
@@ -83,18 +83,60 @@ async function tampilPdf(blob, isi, masih) {
   if (!masih()) return tugas.destroy(); $('dlihat').pdf = tugas;
   const w = el('div', '', 'halpdf'), satu = (await pdf.getPage(1)).getViewport({ scale: 1 }); isi.replaceChildren(w);
   // Halaman digambar saat hampir terlihat, dan dilepas saat jauh, supaya dokumen panjang tidak memberatkan HP.
-  const pantau = new IntersectionObserver(l => l.forEach(async e => {
-    const h = e.target; h.dekat = e.isIntersecting; if (!h.dekat) { h.replaceChildren(); h.jadi = false; return; } if (h.jadi) return; h.jadi = true;
+  const gambar = async h => {
+    const lebar = h.clientWidth; if (h.jadi === lebar) return; h.jadi = lebar;
     try {
       const p = await pdf.getPage(h.no), v0 = p.getViewport({ scale: 1 }); h.style.aspectRatio = v0.width + '/' + v0.height;
-      const v = p.getViewport({ scale: Math.min(3, h.clientWidth / v0.width * Math.min(2, devicePixelRatio || 1)) }), c = el('canvas'); c.width = v.width; c.height = v.height;
-      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (h.dekat) h.replaceChildren(c);
+      const v = p.getViewport({ scale: Math.min(lebar / v0.width * Math.min(2, devicePixelRatio || 1), Math.sqrt(12e6 / (v0.width * v0.height))) }), c = el('canvas'); c.width = v.width; c.height = v.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (h.dekat && h.jadi === lebar) h.replaceChildren(c);
     } catch (x) { if (masih()) console.error(x); }
-  }), { root: isi, rootMargin: '900px 0px' });
+  };
+  const pantau = new IntersectionObserver(l => l.forEach(e => { const h = e.target; h.dekat = e.isIntersecting; if (h.dekat) gambar(h); else { h.replaceChildren(); h.jadi = 0; } }), { root: isi, rootMargin: '900px 0px' });
   for (let n = 1; n <= pdf.numPages; n++) { const h = el('div'); h.no = n; h.setAttribute('role', 'img'); h.setAttribute('aria-label', 'Halaman ' + n + ' dari ' + pdf.numPages); h.style.aspectRatio = satu.width + '/' + satu.height; w.append(h); pantau.observe(h); }
+  mulaiZoom(true, () => { for (const h of w.children) if (h.dekat) gambar(h); });
+}
+// ---- perbesar, perkecil, dan layar penuh saat membuka dokumen. Berlaku juga untuk yang hanya boleh melihat.
+const Z = { n: 1, ulang: null, tunda: 0 };
+/** Lebar isi saat 100%: pas di layar. */
+function lebarPas(x) {
+  const i = $('ilihat'), w = i.clientWidth, t = i.clientHeight; if (x.classList.contains('halpdf')) return Math.min(w, document.fullscreenElement ? 1200 : 900);
+  const a = x.naturalWidth || x.width, b = x.naturalHeight || x.height; return Math.min(w, a, a * t / b);
+}
+/** x, y: titik di dalam penampil yang tetap di tempatnya saat diperbesar. */
+function zoomKe(n, x, y) {
+  const i = $('ilihat'), e = i.firstElementChild; if (!e || $('alihat').dataset.zoom !== '1') return; const lama = Z.n; n = Math.min(5, Math.max(.5, n)); x ??= i.clientWidth / 2; y ??= i.clientHeight / 2;
+  const kiri = i.scrollLeft + x, atas = i.scrollTop + y; Z.n = n;
+  if (e.localName === 'pre') e.style.fontSize = 15 * n + 'px'; else e.style.width = lebarPas(e) * n + 'px';
+  i.scrollLeft = kiri * n / lama - x; i.scrollTop = atas * n / lama - y;
+  $('zpersen').textContent = Math.round(n * 100) + '%'; $('zkecil').disabled = n <= .5; $('zbesar').disabled = n >= 5; i.classList.toggle('geser', i.scrollWidth > i.clientWidth + 1);
+  clearTimeout(Z.tunda); Z.tunda = setTimeout(() => Z.ulang?.(), 180);
+}
+function mulaiZoom(bisa = true, ulang = null) { Z.n = 1; Z.ulang = ulang; $('alihat').dataset.zoom = bisa ? '1' : ''; if (bisa) { $('ilihat').scrollTop = $('ilihat').scrollLeft = 0; zoomKe(1); } }
+const langkahZoom = n => zoomKe(n > 0 ? (Math.floor(Z.n * 4 + .01) + 1) / 4 : (Math.ceil(Z.n * 4 - .01) - 1) / 4);
+$('zkecil').append(ik('minus')); $('zbesar').append(ik('plus')); $('zkecil').onclick = () => langkahZoom(-1); $('zbesar').onclick = () => langkahZoom(1); $('zpersen').onclick = () => zoomKe(1);
+const dipenuhi = () => !!document.fullscreenElement || $('dlihat').classList.contains('luas');
+function tandaPenuh() { const p = dipenuhi(), b = $('zpenuh'); b.replaceChildren(ik(p ? 'ciut' : 'penuh')); b.title = p ? 'Keluar dari layar penuh' : 'Layar penuh'; b.setAttribute('aria-label', b.title); $('wlihat').classList.toggle('penuhi', p); }
+$('zpenuh').onclick = async () => {
+  const d = $('dlihat'), w = $('wlihat'); if (document.fullscreenElement) return document.exitFullscreen();
+  // iPhone tidak mengizinkan layar penuh untuk halaman web, jadi judul dan tombol lain disembunyikan saja.
+  if (d.classList.contains('luas')) d.classList.remove('luas'); else if (w.requestFullscreen) try { await w.requestFullscreen(); } catch { d.classList.add('luas'); } else d.classList.add('luas'); tandaPenuh();
+};
+$('dlihat').addEventListener('cancel', e => { if (!dipenuhi()) return; e.preventDefault(); document.fullscreenElement ? document.exitFullscreen() : ($('dlihat').classList.remove('luas'), tandaPenuh()); }); // Esc keluar dari layar penuh dulu
+document.addEventListener('fullscreenchange', tandaPenuh); tandaPenuh();
+{ let lebar = 0; new ResizeObserver(() => { const w = $('ilihat').clientWidth; if (w && w !== lebar) { lebar = w; zoomKe(Z.n); } }).observe($('ilihat')); }
+{
+  const i = $('ilihat'), titik = e => { const k = i.getBoundingClientRect(); return [e.clientX - k.left, e.clientY - k.top]; }; let cubit = null, ketuk = 0, tarik = null;
+  const jarak = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), tengah = t => titik({ clientX: (t[0].clientX + t[1].clientX) / 2, clientY: (t[0].clientY + t[1].clientY) / 2 });
+  i.addEventListener('touchstart', e => { if (e.touches.length === 2) cubit = { j: jarak(e.touches), n: Z.n }; }, { passive: true });
+  i.addEventListener('touchmove', e => { if (cubit && e.touches.length === 2) { e.preventDefault(); zoomKe(cubit.n * jarak(e.touches) / cubit.j, ...tengah(e.touches)); } }, { passive: false });
+  i.addEventListener('touchend', e => { if (cubit) { if (e.touches.length < 2) cubit = null; ketuk = 0; return; } const t = e.changedTouches[0], kini = Date.now(), l = ketuk; if (l && kini - l.w < 300 && Math.hypot(t.clientX - l.x, t.clientY - l.y) < 30) { ketuk = 0; e.preventDefault(); zoomKe(Z.n > 1.05 ? 1 : 2, ...titik(t)); } else ketuk = { w: kini, x: t.clientX, y: t.clientY }; }, { passive: false });
+  i.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomKe(Z.n * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 240), ...titik(e)); }, { passive: false });
+  i.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button || !i.classList.contains('geser') || i.querySelector('pre')) return; tarik = { x: e.clientX, y: e.clientY, l: i.scrollLeft, t: i.scrollTop }; e.preventDefault(); });
+  addEventListener('pointermove', e => { if (tarik) { i.scrollLeft = tarik.l - e.clientX + tarik.x; i.scrollTop = tarik.t - e.clientY + tarik.y; } }); addEventListener('pointerup', () => { tarik = null; });
+  $('dlihat').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && /^[-+=0]$/.test(e.key) && $('alihat').dataset.zoom) { e.preventDefault(); e.key === '0' ? zoomKe(1) : langkahZoom(e.key === '-' ? -1 : 1); } });
 }
 $('ilihat').oncontextmenu = $('ilihat').ondragstart = $('ilihat').oncopy = e => { if ($('ilihat').classList.contains('kunci')) e.preventDefault(); };
-$('dlihat').onclose = () => { const d = $('dlihat'); d.pdf?.destroy(); d.pdf = d.sesi = null; $('ilihat').replaceChildren(); };
+$('dlihat').onclose = () => { const d = $('dlihat'); d.pdf?.destroy(); d.pdf = d.sesi = Z.ulang = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); d.classList.remove('luas'); tandaPenuh(); $('ilihat').replaceChildren(); if (berkasLink) { berkasLink = ''; if (/^#m[0-9a-f]+\/file-/.test(location.hash) && menuKini && saya === d.akun) history.replaceState(null, '', alamatFolder(folderKini)); } };
 
 // ---- postingan di Beranda
 let pos = null, total = 0;
@@ -198,17 +240,18 @@ function rapiLink(v) {
 }
 function buatLink(u, teks, kelas) { const a = el('a', teks, kelas); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = u; return a; }
 /** Alamat yang ditulis di dalam paragraf (https://… atau www.…) menjadi link yang bisa diklik. */
-function paragrafPost(v) {
-  const p = el('p', '', 'teksp');
-  let akhir = 0;
+function denganLink(v) {
+  const p = []; let akhir = 0;
   for (const m of v.matchAll(/(?:https?:\/\/|www\.)[^\s<>"]+/gi)) {
     let x = m[0].replace(/[.,;:!?'\]}]+$/, ''); while (x.endsWith(')') && x.split(')').length > x.split('(').length) x = x.slice(0, -1).replace(/[.,;:!?]+$/, '');
     let u; try { u = rapiLink(x); } catch { continue; }
     const pendek = x.replace(/^https?:\/\//i, '');
-    p.append(v.slice(akhir, m.index), buatLink(u, pendek.length > 60 ? pendek.slice(0, 57) + '…' : pendek, 'tautan')); akhir = m.index + x.length;
+    p.push(v.slice(akhir, m.index), buatLink(u, pendek.length > 60 ? pendek.slice(0, 57) + '…' : pendek, 'tautan')); akhir = m.index + x.length;
   }
-  p.append(v.slice(akhir)); return p;
+  p.push(v.slice(akhir)); return p;
 }
+function tulisanPost(b) { const e = el(b.r && b.t === 'p' ? 'div' : b.t === 'h' ? 'h2' : 'p', '', b.t === 'h' ? '' : 'teksp'); e.append(...(b.r ? [susunKaya(b.r, denganLink)] : b.t === 'h' ? [b.v] : denganLink(b.v))); return e; }
+const kelasFoto = b => b.z ? 'ft-' + b.z + ' ft-' + (b.p || 'c') : '';
 async function bukaPost(id) {
   const w = $('h-baca'), k = pos?.find(p => p.id === id), kembali = () => { const a = el('a', 'Kembali ke Beranda', 'tb'); a.href = '#beranda'; a.style.cssText = 'display:inline-flex;align-items:center;text-decoration:none'; return a; };
   const kepala = p => { const h = el('div', '', 'kep'), b = el('div', '', 'baris'); h.append(kembali(), b); if (p.milik) b.append(tombolIkon('pensil', 'Ubah postingan', () => mulaiTulis(p))); if (p.hapus) b.append(tombolIkon('sampah', 'Hapus postingan', () => hapusPost(p))); return [h, el('span', p.topik, 'topik'), el('h1', p.judul), el('p', p.oleh + ', ' + tgl(p.dibuat) + (p.diubah ? ' (diperbarui ' + tgl(p.diubah) + ')' : ''), 'info')]; };
@@ -217,8 +260,8 @@ async function bukaPost(id) {
   if (location.hash !== '#post-' + id) return;
   document.title = p.judul + ' | Acid Plant Official'; let pertama = true;
   w.replaceChildren(...kepala(p), ...susunBlok(p.blok, b => {
-    if (b.t === 'h') return el('h2', b.v); if (b.t === 'p') return paragrafPost(b.v);
-    const f = el('figure'), i = el('img'); i.alt = b.v || ''; if (pertama && k?.sampul) { i.src = k.sampul; i.className = 'samar'; } pertama = false;
+    if (b.t !== 'f') return tulisanPost(b);
+    const f = el('figure', '', kelasFoto(b)), i = el('img'); i.alt = b.v || ''; if (pertama && k?.sampul) { i.src = k.sampul; i.className = 'samar'; } pertama = false;
     ambilBerkas(b.id).then(x => { i.src = x.url; i.className = ''; }, () => { i.className = ''; f.append(el('figcaption', 'Foto tidak bisa dimuat.')); });
     f.append(i); if (b.v) f.append(el('figcaption', b.v)); return f;
   }));
@@ -238,6 +281,7 @@ async function mulaiTulis(p) {
   for (const b of naskah.blok) if (b.t === 'f') ambilBerkas(b.id).then(f => { b.url = f.url; if (b.img) b.img.src = f.url; }, () => {});
 }
 function siapTulis() {
+  ALAT.bilah ||= buatBilah(); $('tblok').before(ALAT.bilah); ALAT.kini = null; tandaiAlat();
   if (!naskah) { naskah = { blok: [{ t: 'p', v: '' }] }; $('tjudul').value = $('ttopik').value = ''; }
   $('ltopik').replaceChildren(...[...new Set(['Safety', 'HIRADC', 'Operation', 'Pengumuman', ...(pos || []).map(p => p.topik)])].filter(Boolean).map(t => new Option(t)));
   $('tkirim').textContent = naskah.id ? 'Simpan perubahan' : 'Terbitkan'; $('etulis').textContent = ''; gambarBlok(); tinggi($('tjudul'));
@@ -246,13 +290,19 @@ function gambarBlok(fokus) {
   const B = naskah.blok;
   $('tblok').replaceChildren(...B.map((b, i) => {
     const w = el('div', '', 'blok ' + b.t), n = el('nav'), geser = j => { B.splice(i, 1); B.splice(j, 0, b); gambarBlok(); };
-    if (b.t === 'f') { const f = el('figure'), c = el('input'); b.img = el('img'); b.img.alt = ''; if (b.url) b.img.src = b.url; c.value = b.v || ''; c.maxLength = 200; c.placeholder = 'Keterangan foto'; c.setAttribute('aria-label', 'Keterangan foto'); c.oninput = () => { b.v = c.value; }; f.append(b.img, c); w.append(f); }
+    if (b.t === 'f') { const f = el('figure'), c = el('input'); b.img = el('img'); b.img.alt = ''; if (b.url) b.img.src = b.url; c.value = b.v || ''; c.maxLength = 200; c.placeholder = 'Keterangan foto'; c.setAttribute('aria-label', 'Keterangan foto'); c.oninput = () => { b.v = c.value; }; f.append(b.img, c); w.append(f, aturFoto(b, f)); }
     else if (b.t === 'b') w.append(...aturTombol(b, fokus === i));
-    else { const t = el('textarea'); t.rows = 1; t.value = b.v; t.maxLength = b.t === 'h' ? 200 : 8000; t.placeholder = b.t === 'h' ? 'Subjudul' : 'Tulis penjelasannya di sini'; t.setAttribute('aria-label', t.placeholder); t.oninput = () => { b.v = t.value; tinggi(t); }; w.append(t); requestAnimationFrame(() => { tinggi(t); if (fokus === i) t.focus(); }); }
+    else { const t = kotakKaya(b, b.t === 'h' ? 'Subjudul' : 'Tulis penjelasannya di sini'); w.append(t); if (fokus === i) requestAnimationFrame(() => t.focus()); }
     const k = (teks, nama, fn, mati) => { const x = el('button', teks); x.type = 'button'; x.title = nama; x.setAttribute('aria-label', nama); x.disabled = mati; x.hidden = mati; x.onclick = fn; n.append(x); };
     k('↑', 'Pindah ke atas', () => geser(i - 1), i === 0); k('↓', 'Pindah ke bawah', () => geser(i + 1), i === B.length - 1); k('✕', 'Hapus bagian ini', () => { B.splice(i, 1); gambarBlok(); }, false);
     w.append(n); return w;
   }));
+}
+/** Ukuran dan posisi satu foto. */
+function aturFoto(b, f) {
+  const w = el('div', '', 'atfoto'), p = (label, pilihan, ambil, atur) => { const g = el('div', '', 'pilihan'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); for (const [v, t] of pilihan) { const k = el('button', t, 'tb'); k.type = 'button'; k.onclick = () => { atur(v); tanda(); }; k.tanda = () => k.setAttribute('aria-pressed', ambil() === v); g.append(k); } return g; };
+  const z = p('Ukuran foto', [['', 'Penuh'], ['s', 'Sedang'], ['k', 'Kecil']], () => b.z || '', v => { b.z = v; }), q = p('Posisi foto', [['l', 'Kiri'], ['c', 'Tengah'], ['r', 'Kanan']], () => b.p || 'c', v => { b.p = v; });
+  function tanda() { [...z.children, ...q.children].forEach(k => k.tanda()); q.hidden = !b.z; f.className = kelasFoto(b); } w.append(z, q); tanda(); return w;
 }
 /** Pengaturan satu tombol: tulisan, yang terjadi saat ditekan, bentuk, dan warna, dengan contoh yang langsung berubah. */
 function aturTombol(b, fokus) {
@@ -307,7 +357,7 @@ $('h-tulis').onsubmit = e => {
   proses(e.target, 'etulis', async () => {
     const n = naskah, foto = n.blok.filter(b => b.t === 'f'); let i = 0;
     const kirim = n.blok.map(b => {
-      if (b.t !== 'b') { if (b.t !== 'f' && LINK_RAHASIA.test(b.v)) throw new Galat('Ada link sistem yang berisi kunci di tulisan ini. Hapus dulu, lalu arahkan pembaca ke menunya saja.'); return { t: b.t, v: b.v }; }
+      if (b.t !== 'b') { if (b.t !== 'f' && LINK_RAHASIA.test(b.v)) throw new Galat('Ada link sistem yang berisi kunci di tulisan ini. Hapus dulu, lalu arahkan pembaca ke menunya saja.'); return b.t === 'f' ? { t: 'f', v: b.v, z: b.z, p: b.p } : { t: b.t, v: b.v, r: b.r }; }
       const x = { t: 'b', v: b.v.trim() || ARAH[b.a], a: b.a, b: b.b, w: b.w, l: !!b.l };
       if (b.a === 'link') x.u = rapiLink(b.u); else if (b.isi) { if (b.tutup) throw new Galat(`Dokumen di tombol "${x.v}" sudah tidak ada. Pilih dokumen lain.`); x.isi = b.isi; } else if (!b.id && !b.file) throw new Galat(`Pilih dokumen untuk tombol "${x.v}".`);
       return x;
@@ -317,8 +367,9 @@ $('h-tulis').onsubmit = e => {
     for (const b of foto) { i++; if (!b.id) { $('tkirim').textContent = `Mengunggah foto ${i} dari ${foto.length}…`; b.id = await unggah(b.blob, b.nama, 'post'); } }
     $('tkirim').textContent = 'Memproses…';
     const awal = foto[0] && (foto[0].url || (await ambilBerkas(foto[0].id)).url);
-    const r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
+    const bergaya = kirim.some(x => x.r || x.z), r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
     naskah = null; terimaPost(r.post); location.hash = 'post-' + r.id; kabari(n.id ? 'Perubahan disimpan.' : 'Postingan terbit.');
+    if (bergaya && !r.kaya) kabari('Tulisannya terbit, tetapi pengaturan hurufnya belum tersimpan. Admin perlu memasang Kode.gs versi baru.');
   }).finally(() => { if (naskah) $('tkirim').textContent = naskah.id ? 'Simpan perubahan' : 'Terbitkan'; });
 };
 
@@ -418,12 +469,31 @@ $('nhapus').onclick = async () => {
   proses($('fmenu'), 'enmenu', async () => { terimaMenu((await api('menuHapus', { id: m.id })).menu); tutupSistem(m.id); $('dmenu').close(); history.pushState(null, '', '#beranda'); layarUtama(saya); kabari('Menu dihapus.'); });
 };
 $('matur').onclick = () => aturMenu(menuKini);
+/** Alamat yang bisa dijadikan QR code: '' halaman menu, id folder, atau 'file-' + id dokumen. */
+const alamatQR = tujuan => location.origin + location.pathname.replace(/index\.html$/, '') + '#' + menuKini.id + (tujuan ? '/' + tujuan : '');
+async function salinLink(u, ket) {
+  try { await navigator.clipboard.writeText(u); kabari('Link disalin. ' + ket); }
+  catch { $('usalin').value = u; $('ksalin').textContent = ket; $('dsalin').showModal(); $('usalin').select(); }
+}
+const ketAkses = x => x.akses === 'publik' ? TERBUKA() ? 'Bisa dibuka siapa saja tanpa login.' : 'Menu ini belum dibuka untuk "Tanpa login", jadi pembuka QR perlu login.' : x.akses === 'admin' ? 'Hanya bisa dibuka admin setelah login.' : 'Pembuka QR perlu login. Ubah aksesnya ke publik kalau ingin tanpa login.';
+const TERBUKA = () => menuKini.lihat !== 'admin' && menuKini.tamu !== false;
+const salinDokumen = x => x.berkas ? salinLink(alamatQR('file-' + x.id), ketAkses(x)) : salinLink(x.data.tautan, 'Ini link aslinya, langsung ke tujuan.');
+const salinFolder = id => { const dalam = x => { for (let i = x.induk, n = 0; n < 30; n++) { if (i === id) return true; if (!i) return false; i = folderIsi(i)?.induk; } return false; }, isi = isiKini.filter(x => !x.folder && dalam(x)), umum = isi.filter(x => x.akses === 'publik').length; salinLink(alamatQR(id), !umum || !TERBUKA() ? 'Pembuka QR perlu login untuk melihat isinya.' : umum < isi.length ? umum + ' dari ' + isi.length + ' dokumen terlihat tanpa login, sisanya perlu login.' : 'Isinya terlihat tanpa login.'); };
+let berkasLink = ''; // dokumen yang dibuka lewat link atau QR
+function bukaDariLink(id) {
+  const x = isiKini.find(x => x.id === id && x.berkas); if (!x) { if (saya !== TAMU) history.replaceState(null, '', '#' + menuKini.id); return tidakAda('Dokumen'); }
+  if (berkasLink === id && $('dlihat').open) return; berkasLink = id; lihatBerkas(x.berkas.id, x.berkas.nama, x.unduh !== false);
+}
+/** Tamu diminta masuk dulu, karena bisa jadi isinya memang hanya untuk yang sudah login. */
+function tidakAda(apa) { if (saya === TAMU) return layarMasuk(apa + ' ini perlu login. Silakan masuk.'); $('emenu').textContent = apa + ' dari link ini tidak ditemukan. Mungkin sudah dihapus, atau akun ini tidak punya akses.'; }
 async function bukaMenu(m, folder = '') {
-  const sama = menuKini?.id === m.id; menuKini = m; if (folder !== folderKini || !sama) $('mcari').value = ''; folderKini = folder; $('mfolder').hidden = !m.boleh || m.tipe !== 'dokumen'; if (sama) gambarIsi(); $('mjudul').textContent = m.nama; $('mket').textContent = m.ket; $('matur').hidden = !adm(); $('mtambah').hidden = !m.boleh; $('emenu').textContent = '';
+  const lewat = /^file-/.test(folder) ? folder.slice(5) : ''; if (lewat) folder = (menuKini?.id === m.id && isiKini.find(x => x.id === lewat)?.induk) || '';
+  const sama = menuKini?.id === m.id; menuKini = m; if (folder !== folderKini || !sama) $('mcari').value = ''; folderKini = folder; $('mfolder').hidden = !m.boleh || m.tipe !== 'dokumen'; $('msalin').hidden = saya === TAMU || m.tipe !== 'dokumen'; if (sama) gambarIsi(); $('mjudul').textContent = m.nama; $('mket').textContent = m.ket; $('matur').hidden = !adm(); $('mtambah').hidden = !m.boleh; $('emenu').textContent = '';
   const nama = m.tipe === 'tabel' ? 'Tambah data' : 'Upload dokumen'; $('mtambah').replaceChildren(ik('plus'), el('span', nama));
   if (!sama) { isiKini = []; $('mcari').value = ''; $('misi').replaceChildren(el('p', 'Memuat…', 'info')); }
-  try { const r = await api('isiDaftar', { menu: m.id }); if (menuKini?.id !== m.id) return; isiKini = r; gambarIsi(); } catch (e) { if (menuKini?.id === m.id) { $('misi').textContent = ''; gagalApi(e, 'emenu'); } }
+  try { const r = await api('isiDaftar', { menu: m.id }); if (menuKini?.id !== m.id) return; isiKini = r; if (lewat) { folderKini = r.find(x => x.id === lewat)?.induk || ''; gambarIsi(); bukaDariLink(lewat); } else { if (folder && !folderIsi(folder)) { if (saya !== TAMU) history.replaceState(null, '', '#' + m.id); tidakAda('Folder'); if (menuKini?.id !== m.id) return; } gambarIsi(); } } catch (e) { if (menuKini?.id === m.id) { $('misi').textContent = ''; gagalApi(e, 'emenu'); } }
 }
+$('msalin').append(ik('salin'), el('span', 'Salin link')); $('msalin').onclick = () => salinFolder(folderKini);
 $('mcari').oninput = () => gambarIsi();
 function aksiIsi(x) { const b = []; if (x.milik && menuKini.boleh) b.push(tombolIkon(menuKini.tipe === 'tabel' ? 'pensil' : 'atur', 'Ubah ' + x.judul, () => formIsi(x))); else if (x.pindah) b.push(tombolIkon('folder', 'Pindahkan ' + x.judul, () => pindahIsi(x))); if (x.hapus) b.push(tombolIkon('sampah', 'Hapus ' + x.judul, () => hapusIsi(x))); return b; }
 const folderIsi = id => isiKini.find(x => x.folder && x.id === id), alamatFolder = id => '#' + menuKini.id + (id ? '/' + id : '');
@@ -431,7 +501,7 @@ const folderIsi = id => isiKini.find(x => x.folder && x.id === id), alamatFolder
 function jalur(id) { const j = []; let f; while (id && j.length < 30 && (f = folderIsi(id))) { j.unshift(f); id = f.induk; } return j; }
 const bisaDiedit = nama => /^(txt|csv|docx|xlsx|pptx)$/.test(ext(nama));
 function kartuFolder(f) {
-  const r = el('article', '', 'map'), a = el('a'), t = el('span'), n = isiKini.filter(x => x.induk === f.id).length; a.href = alamatFolder(f.id); t.append(el('b', f.judul), el('small', n ? n + ' isi' : 'Kosong', 'info')); a.append(ik('folder'), t); r.append(a);
+  const r = el('article', '', 'map'), a = el('a'), t = el('span'), n = isiKini.filter(x => x.induk === f.id).length; a.href = alamatFolder(f.id); t.append(el('b', f.judul), el('small', n ? n + ' isi' : 'Kosong', 'info')); a.append(ik('folder'), t); r.append(a); if (saya !== TAMU) r.append(tombolIkon('salin', 'Salin link folder ' + f.judul, () => salinFolder(f.id)));
   if (f.kelola) r.append(tombolIkon('pensil', 'Ganti nama folder ' + f.judul, () => formFolder(f)), tombolIkon('sampah', 'Hapus folder ' + f.judul, () => hapusFolder(f))); return r;
 }
 function gambarIsi() {
@@ -461,6 +531,7 @@ function gambarIsi() {
     if (x.berkas && link) { const a = el('a', 'Link', 'tb'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; b.append(a); }
     if (x.edit) { const e = el('button', 'Edit', 'tb'); e.type = 'button'; e.setAttribute('aria-label', 'Edit ' + x.judul); e.onclick = () => bukaEdit(x); b.append(e); }
     if (x.berkas && x.unduh !== false) b.append(tombolIkon('unduh', 'Unduh ' + x.judul, e => unduhLangsung(x, e.currentTarget)));
+    if (saya !== TAMU && (x.berkas || link)) { const k = el('button', '', 'tb salinl'); k.type = 'button'; k.title = 'Salin link ' + x.judul; k.setAttribute('aria-label', k.title); k.append(ik('salin'), el('span', 'Salin link')); k.onclick = () => salinDokumen(x); b.append(k); }
     const pojok = el('div', '', 'pojok'); pojok.append(...aksiIsi(x)); r.append(f, t, b, pojok); return r;
   })); w.replaceChildren(...[map.length && peta, daftar.length && g].filter(Boolean));
 }

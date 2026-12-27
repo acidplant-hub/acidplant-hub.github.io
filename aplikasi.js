@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const IKON = {
-  qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM14 14h3v3h-3zM18 18h3v3h-3z',
+  minus: 'M5 12h14', ciut: 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6', salin: 'M9 8h11v13H9zM16 8V3H5v13h4', qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM14 14h3v3h-3zM18 18h3v3h-3z',
   surya: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', candra: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z', lonceng: 'M6 16v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4', agenda: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h6M11 17.500h6', stok: 'M4 13a8 8 0 0 1 16 0zM2 13h20v3H2zM10 5v5M14 5v5', cuti: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15l3 3 5-5',
   gudang: 'M3 21V9l9-6 9 6v12zM7 21v-9h10v9M7 16h10', dokumen: 'M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h8',
   hitung: 'M5 3h14v18H5zM8 6h8v4H8zM8 14h1M12 14h1M16 14h0M8 18h1M12 18h1M16 18h0', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
@@ -44,7 +44,7 @@ function lepasSesi() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   menuku = []; dimuat = false; bersihKonten(); bersihAgenda();
 }
-function layarTamu() { lepasSesi(); if (/^#(akun|setting|agenda)/.test(location.hash) || location.hash === '#tulis') history.replaceState(null, '', '#beranda'); layarUtama(TAMU); muatAwal(); }
+function layarTamu() { lepasSesi(); if (/^#(akun|setting|agenda|m[0-9a-f]{12})/.test(location.hash) || location.hash === '#tulis') history.replaceState(null, '', '#beranda'); layarUtama(TAMU); muatAwal(); }
 function layarMasuk(pesan = '') {
   if (saya !== TAMU || pesan) lepasSesi();
   $('gambar1').append(document.querySelector('.gambar')); $('kerangka').hidden = true; $('masuk').hidden = false;
@@ -86,7 +86,7 @@ async function muatAwal() {
     else try { localStorage.setItem('aph-umum', JSON.stringify({ menu: r.menu, post: r.post, tamu: r.tamu })); } catch {}
     terimaPost(r.post);
     const dulu = JSON.stringify([saya, menuku]); if (!r.akun) TAMU.akses = r.tamu || {};
-    if (dulu !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); } else if (!r.akun && $('masuk').hidden && /^#agenda/.test(location.hash)) rute();
+    if (dulu !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); } else if (!r.akun && $('masuk').hidden && /^#(agenda|m[0-9a-f]{12})/.test(location.hash)) rute();
     const g = KATEGORI.find(g => g.id === buka); if (g && $('masuk').hidden) bukaLaci(g, [...$('tab').children].find(b => b.dataset.id === g.id));
   } catch (e) { if (e.kode === 'SESI') layarMasuk(e.message); else { $('kabar').textContent = ''; $('epost').textContent = e.message; } }
 }
@@ -152,6 +152,7 @@ function tandaiMenu(h, f) {
 function rute() {
   if (!$('masuk').hidden) return;
   let [h, folder] = location.hash.slice(1).split('/'); h ||= 'beranda'; if (h === 'akun') { h = 'setting'; folder = 'akun'; } const f = boleh().find(f => f.id === h); if (h === 'agenda' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka agenda.');
+  if (saya === TAMU && !f && dimuat && /^m[0-9a-f]{12}$/.test(h)) return layarMasuk('Halaman ini perlu login. Silakan masuk.'); // misalnya dari QR code
   const post = /^post-/.test(h), tulis = h === 'tulis' && saya.posting;
   if (!f && !post && !tulis && !(h === 'setting' && saya !== TAMU)) h = 'beranda';
   $('kerangka').classList.remove('terbuka'); tutupLaci();
