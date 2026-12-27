@@ -356,10 +356,10 @@ $('ntambahlink').onclick = () => { barisLink(); $('ntautan').lastChild.firstChil
 const daftarLink = () => [...$('ntautan').children].map(b => { const [n, u] = b.querySelectorAll('input'); return { n: n.value.trim(), u: u.value.trim() }; }).filter(x => x.u);
 /** Link LMS (…/exec?tampilan=lms&k=…) dibuka dengan halaman alat/lms di website ini. Link lain dibuka apa adanya. */
 /** Dashboard HTML milik website untuk sistem yang link-nya memuat ?tampilan=… */
-const DASBOR = { lms: 'alat/lms/index.html?v=6#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=17#', pengajuan: 'alat/pengajuan/index.html?v=1#' };
+const DASBOR = { lms: 'alat/lms/index.html?v=6#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=18#', pengajuan: 'alat/pengajuan/index.html?v=1#' };
 const alamatSistem = u => { const t = /^https:\/\/script\.google\.com\/[^?]+\/exec\?tampilan=(lms|inventory|roster|pengajuan)&/.exec(u); return t ? DASBOR[t[1]] + encodeURIComponent(u) : u; };
 /** Menampilkan sistem lain (web app Google) di dalam halaman, satu tombol per link. Alamatnya baru diminta saat menunya dibuka. */
-async function bukaSistem(m) {
+async function bukaSistem(m, awal = 0) {
   const w = bingkai[m.id] = el('div', '', 'sistem'), b = el('div', '', 'kepsis'), pilih = el('div', '', 'pilih'), aksi = el('div', '', 'baris'), isi = el('div', '', 'wadah'), ket = el('p', 'Membuka sistem…', 'info');
   b.append(el('h2', m.nama), pilih, aksi); isi.append(ket); w.append(b, isi); $('ruang').append(w);
   if (adm()) aksi.append(tombolIkon('pensil', 'Atur menu', () => aturMenu(menuku.find(x => x.id === m.id) || m)));
@@ -374,9 +374,9 @@ async function bukaSistem(m) {
     };
     tautan.forEach((t, i) => { const x = el('button', t.n); x.type = 'button'; x.onclick = () => tampil(i); pilih.append(x); }); pilih.hidden = tautan.length < 2;
     baru.target = '_blank'; baru.rel = 'noopener noreferrer'; baru.title = 'Buka di tab baru'; baru.setAttribute('aria-label', baru.title); baru.append(ik('link'));
-    aksi.prepend(tombolIkon('ulang', 'Muat ulang', () => { const u = tautan[kini].u; if (u.startsWith('alat/')) layar[kini].contentWindow.location.reload(); else layar[kini].src = u; }), baru);
+    aksi.prepend(tombolIkon('ulang', 'Muat ulang', () => { const u = tautan[kini].u; if (u.startsWith('alat/')) { tutupSistem(m.id); bukaSistem(m, kini); } else layar[kini].src = u; }), baru);
     if (isi.requestFullscreen) aksi.prepend(tombolIkon('penuh', 'Layar penuh', () => isi.requestFullscreen().catch(() => {})));
-    tampil(0);
+    tampil(Math.min(awal, tautan.length - 1));
   } catch (e) { if (e.kode === 'SESI') return layarMasuk(e.message); ket.textContent = e.message; ket.className = 'salah'; }
 }
 /** Tombol di dalam Roster yang membuka LMS. Menu LMS dikenali dari link-nya, jadi namanya boleh apa saja. */
@@ -388,6 +388,12 @@ addEventListener('message', async e => {
     try { const { tautan } = await api('sistemBuka', { id: m.id }); if (!masih()) return jawab(''); if (tautan.some(t => /[?&]tampilan=lms(&|$)/.test(t.u))) { location.hash = '#' + m.id; return; } } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); if (!masih()) return jawab(''); }
   }
   jawab('Menu Leave Management System tidak ditemukan, atau akun ini belum diberi akses.');
+});
+/** Halaman sistem memberi tahu bahwa izinnya sudah berakhir (dibuka lebih dari 6 jam). Link-nya diminta ulang; kalau sesi website juga habis, muncul layar masuk. */
+const baruDibuka = {};
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.perbaruiIzin !== true) return; const id = Object.keys(bingkai).find(k => [...bingkai[k].querySelectorAll('iframe')].some(f => f.contentWindow === e.source)), m = menuku.find(x => x.id === id);
+  if (!m || Date.now() - (baruDibuka[id] || 0) < 60000) return; baruDibuka[id] = Date.now(); const tutup = bingkai[id].hidden; tutupSistem(id); if (!tutup) bukaSistem(m);
 });
 function tutupSistem(id) { bingkai[id]?.remove(); delete bingkai[id]; }
 function terimaMenu(m) { menuku = m; SESI.tulis({ ...SESI.baca(), menu: m }); }

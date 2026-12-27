@@ -90,7 +90,10 @@ async function muatAwal() {
     const g = KATEGORI.find(g => g.id === buka); if (g && $('masuk').hidden) bukaLaci(g, [...$('tab').children].find(b => b.dataset.id === g.id));
   } catch (e) { if (e.kode === 'SESI') layarMasuk(e.message); else { $('kabar').textContent = ''; $('epost').textContent = e.message; } }
 }
+let pemilikBingkai = '';
 function layarUtama(a) {
+  // Sistem yang sudah terbuka memakai izin akun sebelumnya. Begitu akunnya berganti (misalnya baru login), semuanya dibuka ulang.
+  if (a.username !== pemilikBingkai) { pemilikBingkai = a.username; for (const f of Object.values(bingkai)) f.remove(); bingkai = {}; }
   saya = a; jam(); const tamu = a === TAMU; $('bset').hidden = $('bkeluar').hidden = tamu; $('smasuk').hidden = $('kemasuk').hidden = !tamu; $('masuk').hidden = true; $('kerangka').hidden = false; $('gambar2').append(document.querySelector('.gambar'));
   gambarMenu(); gambarTab(); gambarPost();
   rute();

@@ -109,7 +109,10 @@ async function proses(teks, f, el) {
   if (sibuk) return; sibuk = true; const u = $('upd').textContent, t = [...document.querySelectorAll('button')].filter(b => !b.disabled); t.forEach(b => b.disabled = true); $('upd').textContent = teks; (el || $('gagal')).hidden = true;
   try { await f(); } catch (e) { const g = el || $('gagal'); g.textContent = e.message; g.hidden = false; $('upd').textContent = u; } finally { sibuk = false; t.forEach(b => b.disabled = false); tombol(); }
 }
-const terima = d => { if (D && D.bulan !== d.bulan) pilihK.clear(); D = d; P = null; try { sessionStorage.setItem('roster-bulan', d.bulan); } catch {} gambar(); };
+/** Izin dari website berlaku 6 jam. Aplikasi di HP sering dibiarkan terbuka lebih lama, jadi izinnya diminta ulang saat dibuka lagi. */
+const habisPada = (() => { try { return +JSON.parse(atob((TIKET || MASUK).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).x || 0; } catch { return 0; } })(), perbaruiIzin = () => { if (parent !== window) parent.postMessage({ perbaruiIzin: true }, location.origin); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && habisPada && Date.now() > habisPada && !document.querySelector('dialog[open]')) perbaruiIzin(); });
+const terima = d => { if (d.tamu && (TIKET || MASUK)) perbaruiIzin(); if (D && D.bulan !== d.bulan) pilihK.clear(); D = d; P = null; try { sessionStorage.setItem('roster-bulan', d.bulan); } catch {} gambar(); };
 const muat = b => proses('Memuat data…', async () => terima(await api('data', { bulan: b })));
 
 function tombol() { document.querySelectorAll('.adm').forEach(x => x.hidden = !TIKET); $('blms').hidden = $('burung').hidden = !TIKET; if (!D) return; $('bkunci').hidden = !TIKET || !!P || !D.orang.length || modeK; $('burung').hidden = !TIKET || !!P; $('burung').disabled = !(D.versi || []).some(x => x.jenis === 'ubah' && x.status === 'aktif'); $('bbuat').classList.toggle('perlu', !D.orang.length); $('bunduh').hidden = $('bgambar').hidden = !!P || !D.orang.length; const lewat = D.bulan < D.hari.slice(0, 7); $('bbuat').hidden = !TIKET || !!P || lewat; $('bbuat').textContent = D.tersimpan ? 'Buat ulang' : 'Buat roster'; $('mundur').disabled = $('maju').disabled = !!P || sibuk; $('mundur').hidden = $('maju').hidden = !!D.tamu; $('habis').hidden = !(D.tamu && (TIKET || MASUK)); $('gkat').onchange(); }
