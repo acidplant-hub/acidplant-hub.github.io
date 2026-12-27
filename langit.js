@@ -73,14 +73,58 @@ let cuacaData = null, cuacaKini = CUACA[cuacaCoba] || CUACA.biasa, cuacaWaktu = 
   const h = document.querySelector('.hero'), w = document.createElement('div'); w.id = 'cuacal'; w.setAttribute('aria-hidden', 'true'); for (const k of ['kabut', 'hujan jauh', 'hujan dekat', 'silau']) { const d = document.createElement('div'); d.className = k; w.append(d); } h.append(w);
   new IntersectionObserver(l => w.classList.toggle('diam', !l.at(-1).isIntersecting)).observe(h);
 }
-/** Mengambil prakiraan paling banyak sekali per jam, lalu memilih yang paling dekat dengan jam sekarang. */
-async function muatCuaca() {
-  if (cuacaCoba) return; const kini = Date.now();
-  if (!cuacaData) try { const x = JSON.parse(localStorage.getItem('aph-cuaca') || 'null'); if (x) { cuacaData = x; cuacaWaktu = x.t; } } catch {}
-  if (kini - cuacaWaktu > 36e5) { cuacaWaktu = kini - 30e5; try { const r = await api('cuaca'); if (r.daftar.length) { cuacaData = { ...r, t: kini }; cuacaWaktu = kini; try { localStorage.setItem('aph-cuaca', JSON.stringify(cuacaData)); } catch {} } } catch {} } // gagal: dicoba lagi 10 menit kemudian
-  const x = cuacaData?.daftar.reduce((a, b) => !a || Math.abs(b.u - kini) < Math.abs(a.u - kini) ? b : a, null), pas = x && Math.abs(x.u - kini) < 3 * 36e5, baru = pas ? CUACA[KODE_BMKG[x.k]] || CUACA.biasa : CUACA.biasa, e = document.getElementById('cuacat');
-  e.textContent = pas ? `${cuacaData.desa}: ${x.n}${Number.isFinite(x.s) ? ', ' + x.s + '°C' : ''} (prakiraan BMKG)` : ''; if (baru !== cuacaKini) { cuacaKini = baru; gambarLangit(); }
+// Tempat cuacanya: Kawasi, atau desa terdekat dari perangkat kalau pemakainya mengizinkan. Posisi persisnya tidak dikirim ke mana pun, hanya kode desanya.
+const KAWASI = { kode: '82.04.06.2021', lat: -1.537, lon: 127.464 }, simpanLokal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} }, bacaLokal = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+let tempat = bacaLokal('aph-tempat'); // { kode: [desa terdekat, ...], lat, lon } atau null = Kawasi
+const jarakKm = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 111;
+/** Tiga desa terdekat dari daftar titik (lokasi.txt), dari kecamatan yang berbeda. Di luar Indonesia hasilnya kosong. */
+async function desaTerdekat(p) {
+  if (jarakKm(p, KAWASI) < 15) return [KAWASI.kode];
+  const r = await fetch('lokasi.txt?v=1'); if (!r.ok) throw new Error('lokasi'); const calon = [];
+  for (const b of (await r.text()).split('\n')) {
+    const [k, isi] = b.split('|'); if (!isi) continue; let d = Infinity, kode = '';
+    for (const t of isi.split(';')) { const [n, y, x] = t.split(','), j = jarakKm(p, { lat: y / 1000, lon: x / 1000 }); if (j < d) { d = j; kode = n; } }
+    if (d < 60) calon.push([d, k.replace(/(\d\d)(?=\d)/g, '$1.') + '.' + kode]);
+  }
+  return calon.sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
 }
+const posisi = () => new Promise((ok, gagal) => navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), gagal, { enableHighAccuracy: false, maximumAge: 6e5, timeout: 15000 }));
+let cekTempat = 0;
+/** Memeriksa posisi lagi, paling sering tiap 10 menit. Kalau pindah lebih dari 3 km, desanya dicari ulang. */
+async function perbaruiTempat(paksa) {
+  if (!tempat && !paksa || Date.now() - cekTempat < 6e5 && !paksa) return; cekTempat = Date.now();
+  const p = await posisi(); if (tempat && tempat.lat != null && jarakKm(p, tempat) < 3) return;
+  const kode = await desaTerdekat(p); if (!kode.length) throw new Error('luar'); if (!tempat && !paksa) return; tempat = { ...p, kode }; simpanLokal('aph-tempat', tempat);
+}
+async function gantiTempat() {
+  const k = document.getElementById('cuacab'); if (k.disabled) return;
+  if (tempat) { tempat = null; simpanLokal('aph-tempat'); return muatCuaca(); }
+  if (!navigator.geolocation) return kabari('Browser ini tidak bisa membaca lokasi.');
+  k.disabled = true; k.textContent = 'Mencari lokasi…';
+  try { await perbaruiTempat(true); } catch (e) { kabari(e.code === 1 ? 'Izin lokasi belum diberikan. Izinkan lokasi untuk website ini di pengaturan browser, lalu coba lagi.' : e.message === 'luar' ? 'Lokasi ini di luar jangkauan data BMKG.' : 'Lokasi belum bisa dibaca. Nyalakan GPS, lalu coba lagi.'); }
+  k.disabled = false; muatCuaca();
+}
+const namaTempat = r => { const kota = String(r.kota || '').replace(/^(Kabupaten|Kab\.?|Kota)\s+/i, '').replace(/^Adm\.?\s+/i, ''); return r.kode === KAWASI.kode || !r.kec ? r.desa : r.kec === kota || !kota ? r.kec : r.kec + ', ' + kota; };
+/** Mengambil prakiraan paling banyak sekali per jam untuk satu tempat, lalu memilih yang paling dekat dengan jam sekarang. */
+let muatKe = 0;
+async function muatCuaca() {
+  if (cuacaCoba) return; if (document.readyState !== 'complete' && typeof kontras === 'undefined') return void addEventListener('DOMContentLoaded', muatCuaca, { once: true }); // tunggu semua skrip siap
+  const no = ++muatKe;
+  tampilCuaca(); try { await perbaruiTempat(); } catch {} if (no !== muatKe) return;
+  const daftar = tempat?.kode || [KAWASI.kode], kini = Date.now(), kunci = daftar.join(); cuacaData ||= bacaLokal('aph-cuaca'); if (cuacaData?.kunci !== kunci) { cuacaData = null; cuacaWaktu = 0; } else cuacaWaktu = Math.max(cuacaWaktu, cuacaData.t);
+  if (kini - cuacaWaktu > 36e5) {
+    cuacaWaktu = kini - 30e5; // gagal: dicoba lagi 10 menit kemudian
+    for (const kode of daftar) try { const r = await api('cuaca', { kode }); if (no !== muatKe) return; if (!r.daftar.length) continue; cuacaData = { ...r, kunci, t: kini }; cuacaWaktu = kini; simpanLokal('aph-cuaca', cuacaData); break; } catch { if (no !== muatKe) return; break; }
+  }
+  tampilCuaca();
+}
+function tampilCuaca() {
+  const kini = Date.now(), kunci = (tempat?.kode || [KAWASI.kode]).join(); cuacaData ||= bacaLokal('aph-cuaca'); const d = cuacaData?.kunci === kunci ? cuacaData : null;
+  const x = d?.daftar.reduce((a, b) => !a || Math.abs(b.u - kini) < Math.abs(a.u - kini) ? b : a, null), pas = x && Math.abs(x.u - kini) < 3 * 36e5, baru = pas ? CUACA[KODE_BMKG[x.k]] || CUACA.biasa : CUACA.biasa, k = document.getElementById('cuacab');
+  document.getElementById('cuacat').textContent = pas ? `${namaTempat(d)}: ${x.n}${Number.isFinite(x.s) ? ', ' + x.s + '°C' : ''} (prakiraan BMKG)` : '';
+  k.hidden = false; if (!k.disabled) k.textContent = tempat ? 'Kembali ke cuaca Kawasi' : 'Pakai lokasi saya'; if (baru !== cuacaKini) { cuacaKini = baru; gambarLangit(); }
+}
+document.getElementById('cuacab').onclick = gantiTempat;
 /** Lintasan dari kiri ke kanan. Garis terbitnya mengikuti tinggi bukit di belakang pabrik. */
 const lintasan = f => [campur(680, 1400, f), campur(345, 262, f) - Math.sin(Math.PI * batasi(f, 0, 1)) * 245 + (f < 0 || f > 1 ? 60 : 0)];
 let langitSiap = false, langitAtas = '#0b6b5e';
