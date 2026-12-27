@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Pengajuan Cuti</title>
+<link rel="stylesheet" href="../../huruf/huruf.css">
+<style>
+:root{color-scheme:light dark;--deep:#00463c;--sulfur:#f5d938;--ink:light-dark(#0d2622,#e9f2ee);--mut:light-dark(#4d625c,#a5b8b1);--line:light-dark(#b9cbc3,#2c413b);--kt:light-dark(#fff,#12211d);--bg:light-dark(#eef4f0,#0c1715);--bad:light-dark(#a02a17,#ff9c8c);--fh:Archivo,"IBM Plex Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}h1,h2,p{margin:0}h1,h2{font-family:var(--fh);font-weight:750;line-height:1.2}h1{font-size:26px}.sisip h1{display:none}h1+p{color:var(--mut);margin-top:6px}
+form,.hasil{display:grid;gap:18px;margin-top:20px;padding:22px;background:var(--kt);border:1px solid light-dark(#d8e3dd,#2c413b);border-radius:14px}
+label,legend{font-weight:600}small{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:4px}
+input,select{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;font:inherit;font-weight:400;color:inherit;background:var(--kt);border:1px solid var(--line);border-radius:10px;touch-action:manipulation}select:disabled{background:var(--bg);color:var(--mut)}
+:focus-visible{outline:3px solid #0b5cff;outline-offset:1px}.dua{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px}
+fieldset{border:0;margin:0;padding:0}.jn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.jn label{position:relative;display:flex;align-items:center;min-height:54px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;line-height:1.25;cursor:pointer}.jn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.jn label:has(:checked){background:var(--deep);border-color:var(--deep);color:#fff}.jn label:has(:focus-visible){outline:3px solid #0b5cff;outline-offset:1px}
+button{font:inherit;font-weight:600;min-height:52px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--kt);color:inherit;cursor:pointer;touch-action:manipulation}button.y{background:var(--sulfur);border-color:var(--sulfur);color:#00352d}button:disabled{opacity:.6;cursor:default}
+.ps{padding:13px 16px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;background:light-dark(#e6efeb,#1b2f29)}.bad{background:light-dark(#fdeae6,#3c1c16);color:var(--bad)}.hasil h2{font-size:22px}.hasil .no{font:750 24px var(--fh);overflow-wrap:anywhere}
+dialog{width:min(480px,calc(100vw - 28px));border:0;border-radius:16px;padding:22px;background:var(--kt);color:inherit;box-shadow:0 24px 70px #001f1a66}dialog::backdrop{background:#001f1a9e}dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:16px 0 20px}dt{color:var(--mut)}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}.br{display:flex;gap:10px}.br button{flex:1}
+@media(max-width:560px){main{padding:14px 10px 28px}h1{font-size:22px}form,.hasil{padding:16px 14px;border-radius:16px}.dua{grid-template-columns:1fr}.jn label{padding:8px 12px;font-size:15px}}
+</style><script src="../../tema.js?v=1"></script></head><body><main><script>if (parent !== window) document.documentElement.classList.add('sisip')</script>
+<h1>Pengajuan Cuti</h1><p>Isiannya sama dengan bot WhatsApp. Setelah dikirim, pengajuan masuk ke grup persetujuan.</p>
+<p class="ps bad" id="gagal" role="alert" style="margin-top:16px" hidden></p>
+<form id="fm" novalidate><fieldset><legend>Jenis pengajuan</legend><div class="jn" id="jenis"><p class="ps" style="grid-column:1/-1">Memuat formulir…</p></div></fieldset>
+<div id="isi" hidden style="display:grid;gap:18px"><div class="dua"><label>Jabatan<select id="jabatan"></select></label><label>Nama<select id="nama" disabled></select></label></div>
+<label>Nomor WhatsApp aktif<input id="wa" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="081234567890"><small>Konfirmasi dan hasil persetujuan dikirim ke nomor ini.</small></label>
+<div class="dua"><label data-s="DATE">Tanggal mulai cuti<input id="tanggal" type="date"></label><label data-s="DAYS"><span id="thari">Jumlah hari cuti</span><input id="hari" inputmode="numeric" maxlength="2"></label></div>
+<div class="dua" id="saldo"><label data-s="EXTRA"><span id="tekstra"></span><input id="ekstra" inputmode="numeric" maxlength="2" value="0"><small>Dalam hari. Isi 0 bila tidak ada.</small></label><label data-s="ANNUAL"><span id="ttahunan"></span><input id="tahunan" inputmode="numeric" maxlength="2" value="0"><small>Dalam hari. Isi 0 bila tidak ada.</small></label></div>
+<p class="ps bad" id="pesan" role="alert" hidden></p><button class="y" id="kirim">Periksa dan kirim</button></div></form>
+<section class="hasil" id="hasil" tabindex="-1" hidden><h2>Pengajuan terkirim</h2><div><small>Nomor pengajuan</small><p class="no" id="hno"></p></div><p class="ps" id="hpesan"></p><p id="hwa"></p><button type="button" id="lagi">Buat pengajuan lain</button></section>
+</main><dialog id="yakin" aria-labelledby="yj"><h2 id="yj">Kirim pengajuan ini?</h2><dl id="ring"></dl><div class="br"><button id="batal" type="button">Ubah lagi</button><button class="y" id="ya" type="button">Kirim</button></div></dialog>
+<script>
+// Alamat sistem dan kuncinya dikirim website lewat bagian # (tidak ikut ke server GitHub). Tidak ada data yang disimpan di file ini.
+const $ = i => document.getElementById(i), el = (t, x = '') => { const e = document.createElement(t); e.textContent = x; return e; };
+let LINK = null, D = null, J = null, id = '', sibuk = false; try { const u = new URL(decodeURIComponent(location.hash.slice(1))); if (u.origin === 'https://script.google.com') LINK = u; } catch {}
+const baru = () => id = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+async function api(aksi, isi = {}) {
+  if (!LINK) throw Error('Buka halaman ini dari menu Pengajuan Cuti di website.');
+  let t; try { t = await (await fetch(LINK.origin + LINK.pathname + '?web=lms', { method: 'POST', body: JSON.stringify({ ...isi, aksi, k: LINK.searchParams.get('k') }) })).text(); } catch { throw Error('Sistem cuti tidak bisa dihubungi. Periksa internet, lalu coba lagi.'); }
+  let r; try { r = JSON.parse(t); } catch { throw Error('Sistem cuti belum siap menerima pengajuan dari website. Ajukan lewat WhatsApp dulu.'); } if (!r.ok) throw Error(r.pesan || 'Terjadi kesalahan.'); return r.data;
+}
+const pilihan = (s, l, k) => { s.replaceChildren(new Option(k, ''), ...l.map(x => new Option(x, x))); }, tampil = (i, t) => { $(i).textContent = t; $(i).hidden = !t; };
+const ada = s => J && J.isian.includes(s), tgl = s => new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+function pilihJenis() {
+  J = D.jenis.find(x => x.id === $('fm').querySelector('[name=j]:checked')?.value); if (!J) return; $('isi').hidden = false; tampil('pesan', '');
+  document.querySelectorAll('[data-s]').forEach(x => x.hidden = !ada(x.dataset.s)); document.querySelectorAll('#isi .dua').forEach(x => { const s = x.querySelectorAll('[data-s]'); if (s.length) x.hidden = [...s].every(y => y.hidden); });
+  const jual = J.id !== 'ROSTER'; $('tekstra').textContent = 'Cuti ekstra yang ' + (jual ? 'ingin dijual' : 'digunakan'); $('ttahunan').textContent = 'Cuti tahunan/spesial yang ' + (jual ? 'ingin dijual' : 'digunakan');
+  if (J.hari) $('thari').textContent = `Jumlah hari cuti (${J.hari[0]} sampai ${J.hari[1]})`;
+}
+$('jabatan').onchange = () => { const j = D.jabatan.find(x => x.nama === $('jabatan').value); pilihan($('nama'), j ? j.orang : [], j ? 'Pilih nama' : 'Pilih jabatan dulu'); $('nama').disabled = !j; };
+function periksa() {
+  const salah = (i, t) => { tampil('pesan', t); $(i).focus(); return false; }, n = i => /^\d{1,2}$/.test($(i).value.trim()) ? +$(i).value : -1; tampil('pesan', '');
+  if (!$('jabatan').value) return salah('jabatan', 'Pilih jabatan dulu.'); if (!$('nama').value) return salah('nama', 'Pilih nama dulu.');
+  if (!/^(\+?62|0)8\d{7,12}$/.test($('wa').value.replace(/[\s.-]/g, ''))) return salah('wa', 'Nomor WhatsApp tidak valid. Contoh: 081234567890.');
+  if (ada('DATE') && !$('tanggal').value) return salah('tanggal', 'Isi tanggal mulai cuti.'); if (ada('DATE') && $('tanggal').value < D.kini) return salah('tanggal', 'Tanggal mulai cuti sudah lewat.');
+  if (ada('DAYS') && !(n('hari') >= J.hari[0] && n('hari') <= J.hari[1])) return salah('hari', `Jumlah hari harus ${J.hari[0]} sampai ${J.hari[1]}.`);
+  for (const [s, i, t] of [['EXTRA', 'ekstra', 'Cuti ekstra'], ['ANNUAL', 'tahunan', 'Cuti tahunan/spesial']]) if (ada(s)) { if (n(i) < 0) return salah(i, t + ' harus berupa angka. Isi 0 bila tidak ada.'); if (n(i) > D.maks[s]) return salah(i, `${t} maksimal ${D.maks[s]} hari.`); }
+  if (J.id === 'SALE' && !n('ekstra') && !n('tahunan')) return salah('ekstra', 'Isi jumlah cuti yang ingin dijual.'); return true;
+}
+$('fm').onsubmit = e => {
+  e.preventDefault(); if (sibuk || !periksa()) return;
+  $('ring').replaceChildren(...[['Jenis', J.nama], ['Nama', $('nama').value], ['Jabatan', $('jabatan').value], ['WhatsApp', $('wa').value.trim()], ada('DATE') && ['Mulai cuti', tgl($('tanggal').value)], ada('DAYS') && ['Jumlah', +$('hari').value + ' hari'], ada('EXTRA') && ['Ekstra', +$('ekstra').value + ' hari'], ada('ANNUAL') && ['Tahunan/spesial', +$('tahunan').value + ' hari']].filter(Boolean).flatMap(([a, b]) => [el('dt', a), el('dd', b)])); $('yakin').showModal();
+};
+$('batal').onclick = () => $('yakin').close();
+$('ya').onclick = async () => {
+  $('yakin').close(); if (sibuk) return; sibuk = true; const b = $('kirim'), t = b.textContent; b.disabled = true; b.textContent = 'Memeriksa dan mengirim…';
+  try {
+    const r = await api('ajukan', { id, jenis: J.id, jabatan: $('jabatan').value, nama: $('nama').value, wa: $('wa').value.replace(/[\s.-]/g, ''), tanggal: $('tanggal').value, hari: $('hari').value.trim(), ekstra: $('ekstra').value.trim(), tahunan: $('tahunan').value.trim() });
+    if (!r.ok) { tampil('pesan', r.pesan.replace(/\*/g, '')); $('pesan').scrollIntoView({ block: 'center' }); }
+    else { $('hno').textContent = r.no.join(', '); $('hpesan').textContent = r.pesan.replace(/\*/g, ''); $('hwa').textContent = 'Kabar persetujuannya dikirim ke WhatsApp ' + r.wa + '.'; $('fm').hidden = true; $('hasil').hidden = false; $('hasil').focus(); scrollTo(0, 0); }
+  } catch (x) { tampil('pesan', x.message); $('pesan').scrollIntoView({ block: 'center' }); }
+  sibuk = false; b.disabled = false; b.textContent = t;
+};
+// Nomor id tetap sama selama isian belum berhasil terkirim, jadi pengajuan yang sama tidak tercatat dua kali.
+$('lagi').onclick = () => { baru(); $('fm').reset(); J = null; $('isi').hidden = true; $('jabatan').onchange(); $('hasil').hidden = true; $('fm').hidden = false; scrollTo(0, 0); };
+baru(); (async () => { try {
+  D = await api('awal'); $('jenis').replaceChildren(...D.jenis.map(x => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'j'; i.value = x.id; i.onchange = pilihJenis; l.append(i, x.nama); return l; })); $('tanggal').min = D.kini; pilihan($('jabatan'), D.jabatan.map(x => x.nama), 'Pilih jabatan'); $('jabatan').onchange();
+} catch (x) { tampil('gagal', x.message); $('fm').hidden = true; } })();
+</script></body></html>
