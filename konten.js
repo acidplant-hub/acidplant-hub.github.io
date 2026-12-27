@@ -83,17 +83,34 @@ async function tampilPdf(blob, isi, masih) {
   if (!masih()) return tugas.destroy(); $('dlihat').pdf = tugas;
   const w = el('div', '', 'halpdf'), satu = (await pdf.getPage(1)).getViewport({ scale: 1 }); isi.replaceChildren(w);
   // Halaman digambar saat hampir terlihat, dan dilepas saat jauh, supaya dokumen panjang tidak memberatkan HP.
+  const rapat = Math.min(3, devicePixelRatio || 1); let giliran = 0, jeda = 0;
   const gambar = async h => {
-    const lebar = h.clientWidth; if (h.jadi === lebar) return; h.jadi = lebar;
+    const lebar = h.clientWidth; if (!lebar || h.jadi === lebar) return; h.jadi = lebar;
     try {
-      const p = await pdf.getPage(h.no), v0 = p.getViewport({ scale: 1 }); h.style.aspectRatio = v0.width + '/' + v0.height;
-      const v = p.getViewport({ scale: Math.min(lebar / v0.width * Math.min(2, devicePixelRatio || 1), Math.sqrt(12e6 / (v0.width * v0.height))) }), c = el('canvas'); c.width = v.width; c.height = v.height;
-      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (h.dekat && h.jadi === lebar) h.replaceChildren(c);
+      const p = await pdf.getPage(h.no), v0 = p.getViewport({ scale: 1 }); h.style.aspectRatio = v0.width + '/' + v0.height; h.asli = v0.width;
+      const skala = Math.min(lebar / v0.width * rapat, Math.sqrt(4e6 / (v0.width * v0.height))); if (h.dasar && Math.abs(h.skala / skala - 1) < .02) return;
+      const v = p.getViewport({ scale: skala }), c = el('canvas'); c.width = v.width; c.height = v.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (!h.dekat || h.jadi !== lebar) return;
+      h.dasar ? h.dasar.replaceWith(c) : h.prepend(c); h.dasar = c; h.skala = skala;
     } catch (x) { if (masih()) console.error(x); }
   };
-  const pantau = new IntersectionObserver(l => l.forEach(e => { const h = e.target; h.dekat = e.isIntersecting; if (h.dekat) gambar(h); else { h.replaceChildren(); h.jadi = 0; } }), { root: isi, rootMargin: '900px 0px' });
+  // Saat diperbesar, bagian yang sedang terlihat digambar lagi dari PDF aslinya pada resolusi layar, jadi tetap tajam sampai 500%.
+  const tajamkan = async () => {
+    const no = ++giliran, k = isi.getBoundingClientRect();
+    for (const h of w.children) {
+      if (!h.dekat || !h.dasar) continue; const r = h.getBoundingClientRect(), s = r.width / h.asli * rapat; if (s <= h.skala * 1.05) { h.rinci?.remove(); h.rinci = null; continue; }
+      const x = Math.max(0, k.left - r.left - 80), y = Math.max(0, k.top - r.top - 160), x2 = Math.min(r.width, k.right - r.left + 80), y2 = Math.min(r.height, k.bottom - r.top + 160); if (x2 - x < 1 || y2 - y < 1) continue;
+      try {
+        const p = await pdf.getPage(h.no), c = el('canvas'); c.width = Math.ceil((x2 - x) * rapat); c.height = Math.ceil((y2 - y) * rapat);
+        await p.render({ canvasContext: c.getContext('2d'), viewport: p.getViewport({ scale: s }), transform: [1, 0, 0, 1, -x * rapat, -y * rapat] }).promise; if (no !== giliran || !masih() || !h.dekat) return;
+        c.style.cssText = `position:absolute;margin:0;max-width:none;left:${x / r.width * 100}%;top:${y / r.height * 100}%;width:${c.width / rapat / r.width * 100}%;height:${c.height / rapat / r.height * 100}%`; h.append(c); h.rinci?.remove(); h.rinci = c;
+      } catch (e) { if (masih()) console.error(e); }
+    }
+  };
+  const nanti = () => { clearTimeout(jeda); jeda = setTimeout(tajamkan, 140); }; w.onscrollisi = nanti;
+  const pantau = new IntersectionObserver(l => l.forEach(e => { const h = e.target; h.dekat = e.isIntersecting; if (h.dekat) gambar(h).then(nanti); else { h.replaceChildren(); h.jadi = 0; h.dasar = h.rinci = null; } }), { root: isi, rootMargin: '900px 0px' });
   for (let n = 1; n <= pdf.numPages; n++) { const h = el('div'); h.no = n; h.setAttribute('role', 'img'); h.setAttribute('aria-label', 'Halaman ' + n + ' dari ' + pdf.numPages); h.style.aspectRatio = satu.width + '/' + satu.height; w.append(h); pantau.observe(h); }
-  mulaiZoom(true, () => { for (const h of w.children) if (h.dekat) gambar(h); });
+  mulaiZoom(true, async () => { await Promise.all([...w.children].filter(h => h.dekat).map(gambar)); tajamkan(); });
 }
 // ---- perbesar, perkecil, dan layar penuh saat membuka dokumen. Berlaku juga untuk yang hanya boleh melihat.
 const Z = { n: 1, ulang: null, tunda: 0 };
@@ -123,6 +140,7 @@ $('zpenuh').onclick = async () => {
 };
 $('dlihat').addEventListener('cancel', e => { if (!dipenuhi()) return; e.preventDefault(); document.fullscreenElement ? document.exitFullscreen() : ($('dlihat').classList.remove('luas'), tandaPenuh()); }); // Esc keluar dari layar penuh dulu
 document.addEventListener('fullscreenchange', tandaPenuh); tandaPenuh();
+$('ilihat').addEventListener('scroll', () => $('ilihat').firstElementChild?.onscrollisi?.(), { passive: true });
 { let lebar = 0; new ResizeObserver(() => { const w = $('ilihat').clientWidth; if (w && w !== lebar) { lebar = w; zoomKe(Z.n); } }).observe($('ilihat')); }
 {
   const i = $('ilihat'), titik = e => { const k = i.getBoundingClientRect(); return [e.clientX - k.left, e.clientY - k.top]; }; let cubit = null, ketuk = 0, tarik = null;

@@ -162,7 +162,7 @@ function rute() {
   $('merek2').textContent = f ? f.nama : h === 'setting' ? 'Setting' : h === 'agenda' ? 'Agenda' : post ? 'Postingan' : tulis ? 'Tulis postingan' : 'Acid Plant Official';
   document.title = (f ? f.nama : h === 'setting' ? 'Setting' : 'Beranda') + ' | Acid Plant Official';
   // Di beranda, tab berada di laut bawah gambar. Di halaman alat, tab pindah ke bar atas.
-  const rumah = h === 'beranda'; $('kerangka').classList.toggle('rumah', rumah);
+  const rumah = h === 'beranda'; $('kerangka').classList.toggle('rumah', rumah); warnaAtas();
   if (rumah) { document.querySelector('.hero').append($('unit')); $('laut').append($('tab'), $('kemasuk'), $('laci')); } else { $('bar').append($('unit'), $('tab'), $('kemasuk')); $('kerangka').append($('laci')); }
   const sistem = f?.menu?.tipe === 'sistem'; $('kerangka').classList.toggle('alat', !!f && !f.halaman && (!f.menu || sistem)); $('kerangka').classList.toggle('agenda', h === 'agenda');
   $('h-beranda').hidden = !rumah; $('h-setting').hidden = h !== 'setting'; $('h-agenda').hidden = h !== 'agenda'; $('h-baca').hidden = !post; $('h-tulis').hidden = !tulis; $('h-menu').hidden = !f?.menu || sistem;
@@ -222,10 +222,10 @@ function jam() {
   $('jam').textContent = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n) + ' ' + zona();
   $('sapa').textContent = `Selamat ${j < 4 ? 'malam' : j < 11 ? 'pagi' : j < 15 ? 'siang' : j < 18 ? 'sore' : 'malam'}, ${saya.nama || 'selamat datang di website kami'}`; gambarLangit();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) jam(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { jam(); muatCuaca(); } });
 const tandaTema = () => isiTombol('btema', TEMA.gelap() ? 'surya' : 'candra', TEMA.gelap() ? 'Mode terang' : 'Mode gelap');
 tandaTema(); addEventListener('tema', tandaTema); $('btema').onclick = () => TEMA.ganti();
-setInterval(jam, 10000);
+setInterval(jam, 10000); muatCuaca(); setInterval(() => { if (!document.hidden) muatCuaca(); }, 300000);
 
 // ---- setting: kelola akun (admin) dan ganti password dalam satu halaman
 function bukaSetting(bagian) {
@@ -275,8 +275,8 @@ function gambarAkun() {
   if (!daftar.length) t.append(el('tr')), t.lastChild.append(el('td', 'Tidak ada akun yang cocok.'));
   for (const a of daftar) {
     const r = el('tr'), n = el('td'), b = el('button', 'Ubah', 'tb'), x = el('td'), w = a.login ? new Date(a.login) : null;
-    n.append(el('b', a.nama), el('small', a.username)); b.onclick = () => bukaAkun(a); b.setAttribute('aria-label', 'Ubah ' + a.nama); x.append(b);
-    r.append(n, el('td', a.peran === 'admin' ? 'Admin' : 'Pengguna'), el('td', a.aktif ? 'Aktif' : 'Nonaktif', a.aktif ? '' : 'mati'), el('td', w && !isNaN(w) ? new Intl.DateTimeFormat('id-ID', { ...WIT, dateStyle: 'medium', timeStyle: 'short' }).format(w) : 'Belum pernah'), x); t.append(r);
+    n.append(el('b', a.nama), el('small', a.username)); b.onclick = () => bukaAkun(a); b.setAttribute('aria-label', 'Ubah ' + a.nama); if (!a.utama || a.username === saya.username) x.append(b);
+    r.append(n, el('td', a.utama ? 'Admin utama' : a.peran === 'admin' ? 'Admin' : 'Pengguna'), el('td', a.aktif ? 'Aktif' : 'Nonaktif', a.aktif ? '' : 'mati'), el('td', w && !isNaN(w) ? new Intl.DateTimeFormat('id-ID', { ...WIT, dateStyle: 'medium', timeStyle: 'short' }).format(w) : 'Belum pernah'), x); t.append(r);
   }
 }
 $('cakun').oninput = gambarAkun;
@@ -284,7 +284,7 @@ const acak = () => { const h = 'abcdefghjkmnpqrstuvwxyz23456789', out = []; whil
 function bukaAkun(a) {
   sunting = a; $('jakun').textContent = a ? 'Ubah akun' : 'Buat akun'; $('anama').value = a?.nama || ''; $('aid').value = a?.username || ''; $('aid').readOnly = !!a;
   $('asandi').value = a ? '' : acak(); $('asandi').required = !a; $('lsandi').textContent = a ? 'Password baru, kosongkan jika tidak diganti' : 'Password, minimal 8 karakter';
-  $('aemail').value = a?.email || ''; $('aperan').value = a?.peran || 'pengguna'; $('aaktif').checked = a ? a.aktif : true; $('aposting').checked = !!a?.posting; areaAkun = unit; pilihAkses = { ...a?.akses }; aksesAkun(); $('ahapus').hidden = !a || a.username === saya.username; $('esimpan').textContent = ''; $('dakun').showModal();
+  $('aemail').value = a?.email || ''; $('aperan').value = a?.peran || 'pengguna'; $('aaktif').checked = a ? a.aktif : true; $('aposting').checked = !!a?.posting; areaAkun = unit; pilihAkses = { ...a?.akses }; $('aperan').disabled = $('aaktif').disabled = $('aposting').disabled = !!a?.utama; aksesAkun(); $('ahapus').hidden = !a || a.username === saya.username; $('esimpan').textContent = ''; $('dakun').showModal();
 }
 // Akses per akun: tiap menu di tiap area bisa Tidak bisa melihat, Viewer, atau Editor. Menu baru otomatis muncul di sini.
 let pilihAkses = {}, areaAkun = UNIT[0].id; const NAMA_TINGKAT = { tidak: 'Tidak bisa melihat', lihat: 'Viewer', isi: 'Editor' };
@@ -296,7 +296,7 @@ function daftarAkses(area) {
 const bawaanAkses = x => x.khusus ? 'tidak' : aturAkses({ ...pilihAkses, [x.kunci]: '' }, x.kunci, x.area) || x.bawaan;
 function aksesAkun() {
   const w = $('iasistem'), semua = daftarAkses(areaAkun), nm = UNIT.find(u => u.id === areaAkun).nama; w.textContent = '';
-  if ($('aperan').value === 'admin') { w.append(el('p', 'Admin selalu bisa melihat dan mengedit semua menu.', 'info')); return; }
+  if ($('aperan').value === 'admin') { w.append(el('p', sunting?.utama ? 'Akun utama tidak dibatasi pengaturan apa pun. Semua data bisa dilihat, diubah, dan dihapus.' : 'Admin bisa melihat semua menu. Dokumen dan postingan milik orang lain hanya bisa diubah atau dihapus oleh pemiliknya dan akun utama.', 'info')); return; }
   const kata = (x, v) => x.alat ? (v === 'tidak' ? 'Tidak bisa melihat' : 'Bisa memakai') : NAMA_TINGKAT[v];
   const s = el('div', '', 'areaak'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Area yang diatur');
   for (const u of UNIT) { const b = el('button', u.nama); b.type = 'button'; b.setAttribute('aria-pressed', u.id === areaAkun); b.onclick = () => { areaAkun = u.id; aksesAkun(); [...$('iasistem').querySelectorAll('.areaak button')].find(x => x.textContent === u.nama)?.focus(); }; s.append(b); }
