@@ -19,12 +19,12 @@ $('agmundur').append(ik('kiri')); $('agmaju').append(ik('kanan')); $('agtambah')
 for (let i = 0; i < 7; i++) $('aghari').append(el('span', tulisTgl(geserHari('2026-12-21', i), { weekday: 'short' }))); // 21 Des 2026 = Senin
 
 function bersihAgenda() { agendaku = null; katAgenda = []; sembunyi.clear(); for (const i of ['agkal', 'aglist', 'agkat', 'eagenda']) $(i).textContent = ''; }
-function terimaAgenda(r) { if (r.agenda) agendaku = r.agenda; katAgenda = r.kategori; }
+function terimaAgenda(r) { if (r.agenda) agendaku = r.agenda; katAgenda = r.kategori; if ($('dagenda').open && $('gkat').disabled) isiKat(katTunggu); } // formulir dibuka sebelum kategorinya selesai dimuat
 async function bukaAgenda(id) {
   if (saya !== TAMU) cekNotif();
   hariAg ||= hariIni(); bulanAg ||= hariAg.slice(0, 7); $('eagenda').textContent = ''; gambarAgenda();
-  const siapa = saya.username;
-  try { const r = await api('agendaDaftar'); if (saya.username !== siapa) return; terimaAgenda(r); if (!$('h-agenda').hidden) { gambarAgenda(); bukaDariNotif(id); } } catch (e) { gagalApi(e, 'eagenda'); }
+  const siapa = saya.username; muatAg = true;
+  try { const r = await api('agendaDaftar'); if (saya.username !== siapa) return; terimaAgenda(r); if (!$('h-agenda').hidden) { gambarAgenda(); bukaDariNotif(id); } } catch (e) { gagalApi(e, 'eagenda'); if ($('dagenda').open && $('gkat').disabled) { $('gkat').options[0].text = 'Kategori gagal dimuat'; $('efagenda').textContent = 'Kategori belum bisa dimuat. Periksa sinyal, lalu tutup dan buka lagi formulir ini.'; } } finally { muatAg = false; }
 }
 /** Alamat #agenda/<id> dari notifikasi: pindah ke area dan tanggalnya, lalu tampilkan rinciannya. */
 function bukaDariNotif(id) {
@@ -112,7 +112,10 @@ function rinci(a) {
 }
 
 // ---- form
-function isiKat(pilih) { $('gkat').replaceChildren(new Option('Pilih kategori', ''), ...katAgenda.map(k => new Option(k.nama, k.id)), new Option('+ Tambah kategori baru…', '+')); $('gkat').value = pilih; $('gkat').onchange(); }
+let katTunggu = '', muatAg = false;
+function isiKat(pilih) {
+  const tunggu = !katAgenda.length; $('gkat').disabled = tunggu; if (tunggu) { katTunggu = pilih; $('gkat').replaceChildren(new Option('Memuat kategori…', '')); $('gbaru').hidden = true; if (!muatAg) bukaAgenda(); return; }
+  $('gkat').replaceChildren(new Option('Pilih kategori', ''), ...katAgenda.map(k => new Option(k.nama, k.id)), new Option('+ Tambah kategori baru…', '+')); $('gkat').value = pilih; $('gkat').onchange(); }
 $('gkat').onchange = () => {
   const v = $('gkat').value, baru = v === '+'; $('gbaru').hidden = !baru; $('gkat').style.setProperty('--k', v && !baru ? katDari(v).warna : 'var(--line)'); if (!baru) return;
   const pakai = katAgenda.map(k => k.warna); warnaAg = WARNA_KAT.find(x => !pakai.includes(x)) || ''; $('ekat').textContent = '';
@@ -138,6 +141,7 @@ $('agtambah').onclick = () => formAgenda(null);
 $('fagenda').onsubmit = e => {
   e.preventDefault();
   proses(e.target, 'efagenda', async () => {
+    if ($('gkat').disabled) throw new Galat('Tunggu sebentar, kategorinya masih dimuat.');
     if ($('gkat').value === '+') throw new Galat('Tekan "Tambahkan kategori" dulu, atau pilih kategori lain.');
     if ($('gselesai').value < $('gmulai').value) throw new Galat('Tanggal selesai lebih awal dari tanggal mulai.');
     if ($('gselesai').value === $('gmulai').value && $('gjam2').value <= $('gjam1').value) throw new Galat('Waktu selesai harus setelah waktu mulai.');
