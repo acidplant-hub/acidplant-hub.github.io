@@ -220,7 +220,7 @@ setInterval(() => {
 $('lagi').onclick = async e => { e.target.disabled = true; try { const r = await api('postDaftar', { mulai: pos.length }), ada = new Set(pos.map(p => p.id)); pos.push(...r.daftar.filter(p => !ada.has(p.id))); total = r.total; gambarPost(); } catch (x) { gagalApi(x, 'epost'); } e.target.disabled = false; };
 // ---- link dan tombol di postingan
 const BENTUK = [['kotak', 'Kotak'], ['bulat', 'Membulat'], ['kapsul', 'Kapsul']], WARNA = [['#00463c', 'Hijau tua'], ['#2b8374', 'Hijau laut'], ['#f5d938', 'Kuning'], ['#1f5fa8', 'Biru'], ['#b32c18', 'Merah'], ['#26313d', 'Abu tua']];
-const ARAH = { link: 'Buka link', buka: 'Buka dokumen', unduh: 'Unduh dokumen' }, NAMA_AKSES = { publik: 'Bisa dibuka semua orang, juga tanpa login.', user: 'Hanya bisa dibuka setelah login.', admin: 'Hanya bisa dibuka admin.' };
+const ARAH = { link: 'Buka link', buka: 'Buka dokumen', unduh: 'Unduh dokumen', ujian: 'Kerjakan ujian' }, NAMA_AKSES = { publik: 'Bisa dibuka semua orang, juga tanpa login.', user: 'Hanya bisa dibuka setelah login.', admin: 'Hanya bisa dibuka admin.' };
 /** Tombol link versi sebelumnya disimpan sebagai paragraf [tulisan](alamat). */
 const bacaBlok = b => { const t = b.t === 'p' && /^\[([^\]]+)\]\((https?:\/\/\S+)\)$/.exec(b.v.trim()); return t ? { t: 'b', a: 'link', v: t[1], u: t[2], b: 'kotak', w: WARNA[0][0] } : { ...b }; };
 /** Warna tulisan yang tetap terbaca di atas warna tombol. */
@@ -237,6 +237,7 @@ function buatTombol(b, coba) {
 function tombolPost(b) {
   const w = el('div', '', 'tmb' + (b.l ? ' penuh' : '')), e = buatTombol(b); let ket = '';
   if (b.a === 'link') { try { ket = new URL(b.u).hostname.replace(/^www\./, ''); } catch {} }
+  else if (b.a === 'ujian') { const mati = b.tutup === 'hapus' || b.tutup === 'akses'; ket = b.tutup === 'hapus' ? 'Ujian sudah dihapus' : b.tutup === 'akses' ? 'Akun ini tidak termasuk peserta' : b.tutup ? 'Ujian, perlu login' : b.status === 'tutup' ? 'Ujian sudah ditutup' : b.status === 'draf' ? 'Ujian belum dibuka' : jadwalE(b) === 'lewat' ? 'Ujian sudah berakhir' : jadwalE(b) === 'nanti' ? 'Ujian dibuka ' + waktuE(b.mulai) : `Ujian, ${b.jumlah} soal` + (b.durasi ? `, ${b.durasi} menit` : '') + (b.akhir ? ', sampai ' + waktuE(b.akhir) : ''); e.disabled = mati; e.addEventListener('click', () => { location.hash = alamatEv(b.ev); }); }
   else if (b.tutup === 'masuk') { ket = 'Perlu login'; e.addEventListener('click', () => layarMasuk('Silakan masuk untuk membuka dokumen ini.')); }
   else if (b.tutup || !b.berkas) { ket = b.tutup === 'akses' ? 'Akun ini tidak punya akses' : 'Dokumen sudah dihapus'; e.disabled = true; }
   else { const bisa = b.bisaUnduh !== false; ket = ext(b.berkas.nama).toUpperCase() + ', ' + (bisa ? besar(b.berkas.ukuran) : 'hanya bisa dilihat'); e.title = b.berkas.nama; e.addEventListener('click', () => b.a === 'unduh' && bisa ? unduhLangsung(b, e) : lihatBerkas(b.berkas.id, b.berkas.nama, bisa)); }
@@ -330,6 +331,7 @@ function aturTombol(b, fokus) {
   Object.entries(ARAH).forEach(([v, t]) => aksi.add(new Option(t, v))); aksi.value = b.a; aksi.onchange = () => { b.a = aksi.value; tulisan.placeholder = ARAH[b.a]; isiTujuan(); tampil(); };
   function isiTujuan() {
     if (b.a === 'link') { const u = el('input'); u.type = 'text'; u.inputMode = 'url'; u.maxLength = 2000; u.placeholder = 'https://'; u.value = b.u || ''; u.oninput = () => { b.u = u.value; }; return tujuan.replaceChildren(kolom('Alamat link', u)); }
+    if (b.a === 'ujian') return tujuan.replaceChildren(pilihUjian(b, t => { if (!b.v) tulisan.value = b.v = t.slice(0, 80); tampil(); }));
     const ada = b.berkas || b.file, d = el('div', '', 'dokpilih'), t = el('div'), p = el('button', ada ? 'Ganti' : 'Pilih dokumen', 'tb'); p.type = 'button';
     t.append(el('b', b.tutup ? 'Dokumen sebelumnya sudah tidak ada' : ada ? b.judul || ada.nama || ada.name : 'Belum ada dokumen'), el('small', b.tutup || !ada ? 'Pilih dari dokumen yang sudah ada di web, atau unggah file baru.' : b.isi ? NAMA_AKSES[b.akses] : 'Ikut postingan ini, jadi bisa dibuka semua orang.'));
     p.onclick = async () => { const x = await pilihDokumen(); if (!x) return; for (const k of ['isi', 'id', 'file', 'berkas', 'judul', 'akses', 'tutup']) delete b[k]; Object.assign(b, x); if (!b.v) tulisan.value = b.v = (x.judul || x.file.name.replace(/\.[^.]*$/, '')).slice(0, 80); isiTujuan(); tampil(); };
@@ -343,6 +345,16 @@ function aturTombol(b, fokus) {
   function tanda() { bentuk.forEach(k => k.setAttribute('aria-pressed', k.nilai === b.b)); warna.forEach(k => k.setAttribute('aria-pressed', k.nilai === b.w)); bebas.value = b.w; bebas.classList.toggle('dipakai', !WARNA.some(([v]) => v === b.w)); tampil(); }
   g.append(kolom('Tulisan di tombol', tulisan), kolom('Saat ditekan', aksi), tujuan, grup('Bentuk', bentuk), grup('Warna', [...warna, bebas]), lp); isiTujuan(); tanda();
   if (fokus) requestAnimationFrame(() => tulisan.focus()); return [contoh, g];
+}
+/** Pilihan paket Employee Evaluation untuk tombol postingan. */
+function pilihUjian(b, dipilih) {
+  const l = el('label', 'Ujian yang dibuka'), s = el('select'), k = el('small', 'Memuat daftar ujian…', 'info'); s.disabled = true; s.add(new Option(b.judul || 'Memuat…', b.ev || '')); l.append(s, k);
+  api('evalDaftar').then(r => {
+    const d = r.daftar.filter(x => x.milik || x.ikut), ket = () => { const x = d.find(x => x.id === b.ev); k.textContent = x ? ketLink(x) : d.length ? 'Pilih ujian dari Employee Evaluation.' : 'Belum ada ujian. Buat dulu di Operation, Employee Evaluation.'; };
+    s.replaceChildren(new Option('Pilih ujian', ''), ...d.map(x => new Option(x.judul + (x.status === 'buka' ? '' : ' (' + STATUS_E[x.status].toLowerCase() + ')'), x.id))); if (b.ev && !d.some(x => x.id === b.ev)) s.add(new Option(b.judul || 'Ujian sebelumnya sudah tidak ada', b.ev)); s.value = b.ev || ''; s.disabled = false; ket();
+    s.onchange = () => { b.ev = s.value; const x = d.find(x => x.id === b.ev); delete b.tutup; if (x) { Object.assign(b, { judul: x.judul, jumlah: x.jumlah, durasi: x.durasi, status: x.status, mulai: x.mulai, akhir: x.akhir }); dipilih(x.judul); } ket(); };
+  }, e => { k.textContent = e.message; });
+  return l;
 }
 function pilihDokumen() {
   const d = $('dpilih'), w = $('ipilih'), q = $('cpilih'); let hasil = null, daftar = [];
@@ -377,15 +389,15 @@ $('h-tulis').onsubmit = e => {
     const kirim = n.blok.map(b => {
       if (b.t !== 'b') { if (b.t !== 'f' && LINK_RAHASIA.test(b.v)) throw new Galat('Ada link sistem yang berisi kunci di tulisan ini. Hapus dulu, lalu arahkan pembaca ke menunya saja.'); return b.t === 'f' ? { t: 'f', v: b.v, z: b.z, p: b.p } : { t: b.t, v: b.v, r: b.r }; }
       const x = { t: 'b', v: b.v.trim() || ARAH[b.a], a: b.a, b: b.b, w: b.w, l: !!b.l };
-      if (b.a === 'link') x.u = rapiLink(b.u); else if (b.isi) { if (b.tutup) throw new Galat(`Dokumen di tombol "${x.v}" sudah tidak ada. Pilih dokumen lain.`); x.isi = b.isi; } else if (!b.id && !b.file) throw new Galat(`Pilih dokumen untuk tombol "${x.v}".`);
+      if (b.a === 'link') x.u = rapiLink(b.u); else if (b.a === 'ujian') { if (!b.ev || b.tutup === 'hapus') throw new Galat(`Pilih ujian untuk tombol "${x.v}".`); x.ev = b.ev; } else if (b.isi) { if (b.tutup) throw new Galat(`Dokumen di tombol "${x.v}" sudah tidak ada. Pilih dokumen lain.`); x.isi = b.isi; } else if (!b.id && !b.file) throw new Galat(`Pilih dokumen untuk tombol "${x.v}".`);
       return x;
     });
     if (!kirim.some(b => b.t === 'f' || b.v.trim())) throw new Galat('Tulis isinya dulu.');
-    for (const b of n.blok) if (b.t === 'b' && b.a !== 'link' && !b.isi && !b.id) { const m = p => { $('tkirim').textContent = `Mengunggah ${b.file.name}… ${Math.round(p * 100)}%`; }; m(0); b.id = await unggah(b.file, b.file.name, 'post', m); }
+    for (const b of n.blok) if (b.t === 'b' && b.a !== 'link' && b.a !== 'ujian' && !b.isi && !b.id) { const m = p => { $('tkirim').textContent = `Mengunggah ${b.file.name}… ${Math.round(p * 100)}%`; }; m(0); b.id = await unggah(b.file, b.file.name, 'post', m); }
     for (const b of foto) { i++; if (!b.id) { $('tkirim').textContent = `Mengunggah foto ${i} dari ${foto.length}…`; b.id = await unggah(b.blob, b.nama, 'post'); } }
     $('tkirim').textContent = 'Memproses…';
     const awal = foto[0] && (foto[0].url || (await ambilBerkas(foto[0].id)).url);
-    const bergaya = kirim.some(x => x.r || x.z), r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
+    const bergaya = kirim.some(x => x.r || x.z), r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' || x.a === 'ujian' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
     naskah = null; terimaPost(r.post); location.hash = 'post-' + r.id; kabari(n.id ? 'Perubahan disimpan.' : 'Postingan terbit.');
     if (bergaya && !r.kaya) kabari('Tulisannya terbit, tetapi pengaturan hurufnya belum tersimpan. Admin perlu memasang Kode.gs versi baru.');
   }).finally(() => { if (naskah) $('tkirim').textContent = naskah.id ? 'Simpan perubahan' : 'Terbitkan'; });
