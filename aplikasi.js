@@ -278,7 +278,7 @@ function gambarAkun() {
   for (const a of daftar) {
     const r = el('tr'), n = el('td'), b = el('button', 'Ubah', 'tb'), x = el('td'), w = a.login ? new Date(a.login) : null;
     n.append(el('b', a.nama), el('small', a.username)); b.onclick = () => bukaAkun(a); b.setAttribute('aria-label', 'Ubah ' + a.nama); if (!a.utama || a.username === saya.username) x.append(b);
-    r.append(n, el('td', a.utama ? 'Admin utama' : a.peran === 'admin' ? 'Admin' : 'Pengguna'), el('td', a.aktif ? 'Aktif' : 'Nonaktif', a.aktif ? '' : 'mati'), el('td', w && !isNaN(w) ? new Intl.DateTimeFormat('id-ID', { ...WIT, dateStyle: 'medium', timeStyle: 'short' }).format(w) : 'Belum pernah'), x); t.append(r);
+    r.append(n, el('td', a.utama ? 'Admin utama' : a.peran === 'admin' ? 'Admin' : 'Pengguna' + (k => k ? ', ' + KATEGORI_P[k] : '')(Object.keys(KATEGORI_P).find(k => a.akses?.['f-mm-' + k] === 'isi'))), el('td', a.aktif ? 'Aktif' : 'Nonaktif', a.aktif ? '' : 'mati'), el('td', w && !isNaN(w) ? new Intl.DateTimeFormat('id-ID', { ...WIT, dateStyle: 'medium', timeStyle: 'short' }).format(w) : 'Belum pernah'), x); t.append(r);
   }
 }
 $('cakun').oninput = gambarAkun;
@@ -309,11 +309,14 @@ function aksesAkun() {
   for (const g of KATEGORI) {
     const d = semua.filter(x => x.kategori === g.id); if (!d.length) continue; w.append(el('h4', g.nama));
     for (const x of d) baris(x.nama, !x.area ? 'HPAL dan ONC, satu pengaturan' : '', x.kunci, [['', 'Bawaan: ' + kata(x, bawaanAkses(x))], ['tidak', 'Tidak bisa melihat'], ...(x.tiga ? [['lihat', x.tiga[1]], ['isi', x.tiga[2]]] : x.alat ? [['lihat', 'Bisa memakai']] : [['lihat', 'Viewer'], ['isi', x.tanpaKunci ? 'Editor (kunci input menu belum diisi)' : 'Editor', x.tanpaKunci]])]);
+    // Kategori akun di Maintenance Monitoring: satu akun satu kategori. Sengaja tidak ikut tombol "Atur semua", jadi harus dipilih langsung.
+    if (d.some(x => x.kunci === 'f-permit')) {
+      const K = Object.keys(KATEGORI_P), lama = Object.keys(TIM_L).filter(t => pilihAkses['f-loto-' + t] === 'isi'); baris('Kategori akun', 'Di Maintenance Monitoring', 'mm', [['', 'Hanya melihat']]);
+      const p = w.querySelector('[data-kunci=mm]'), grup = (nama, k) => { const g = el('optgroup'); g.label = nama; for (const t of k) g.append(new Option(KATEGORI_P[t], t)); p.append(g); }; grup('Terlibat', TERLIBAT); p.append(new Option('Monitoring', 'monitoring'), new Option('Register Permit', 'register'));
+      p.value = K.find(t => pilihAkses['f-mm-' + t] === 'isi') || (lama.length === 1 ? lama[0] : ''); p.onchange = () => { for (const t of K) { delete pilihAkses['f-mm-' + t]; delete pilihAkses['f-loto-' + t]; } if (p.value) { pilihAkses['f-mm-' + p.value] = 'isi'; if (aturAkses(pilihAkses, 'f-permit', '') === 'tidak') { pilihAkses['f-permit'] = 'lihat'; const t = w.scrollTop; aksesAkun(); w.scrollTop = t; } } };
+    }
     if (d.some(x => x.alat && pilihAkses[x.kunci] === 'isi')) for (const x of d) if (x.alat && pilihAkses[x.kunci] === 'isi') { const p = w.querySelector(`[data-kunci="${x.kunci}"]`); if (p) p.value = 'lihat'; }
   }
-  // Hak isi LOTO di Maintenance Monitoring. Sengaja tidak ikut tombol "Atur semua", jadi harus dipilih langsung per akun.
-  if (areaAkun === 'hpal') { const T = ['produksi', 'eid', 'fabrikasi'], ada = T.filter(t => pilihAkses['f-loto-' + t] === 'isi'); w.append(el('h4', 'LOTO di Maintenance Monitoring')); baris('Bisa mengisi status LOTO', 'Tim lain dan akun safety cukup melihat', 'loto', [['', 'Tidak, hanya melihat'], ['produksi', 'Tim Produksi'], ['eid', 'Tim EID'], ['fabrikasi', 'Tim Fabrikasi'], ['semua', 'Semua tim']]);
-    const p = w.querySelector('[data-kunci=loto]'); p.value = ada.length > 1 ? 'semua' : ada[0] || ''; p.onchange = () => { for (const t of T) if (p.value === 'semua' || p.value === t) pilihAkses['f-loto-' + t] = 'isi'; else delete pilihAkses['f-loto-' + t]; }; }
   w.append(el('h4', 'Menu baru')); baris('Menu yang dibuat nanti di ' + nm, 'Berlaku juga untuk menu di atas yang masih "Bawaan"', 'baru-' + areaAkun, [['', 'Bawaan: ikuti pengaturan menunya'], ...TINGKAT.map(v => [v, NAMA_TINGKAT[v]])]);
 }
 $('aperan').onchange = aksesAkun;
