@@ -92,13 +92,13 @@ setInterval(() => { if (permitku && !HP_.hidden && document.visibilityState === 
 // ---- memuat
 async function bukaPermit() {
   const n = ++mintaP, aku = saya.username, masih = () => n === mintaP && saya.username === aku; if (permitku) gambarPermit(); else isiP(HP_, X('div', { k: 'evmuat', role: 'status' }, X('i'), X('p', null, 'Memuat data permit…')));
-  try { const r = await api('permitDaftar'); if (!masih()) return; permitku = olahP(r); gambarPermit(); if (!r.saat || Date.now() - new Date(r.saat) > 5 * 60000) segarkanP(); }
+  try { const r = await api('permitDaftar'); if (!masih()) return; permitku = olahP(r); gambarPermit(); segarkanP(); }
   catch (e) { if (!masih()) return; if (e.kode === 'SESI') return layarMasuk(e.message); isiP(HP_, X('div', { k: 'hampa evgagal' }, el('h3', 'Belum bisa dibuka'), el('p', e.message), X('div', { k: 'baris' }, Tb('Coba lagi', bukaPermit, 'utama')))); }
 }
 /** Meminta server memeriksa register. Tampilan yang sedang dibaca tidak digeser. */
 async function segarkanP(tekan) {
   if (segarP) return; segarP = true; const aku = saya.username; tandaP();
-  try { const r = await api('permitSegar'); if (saya.username !== aku) return; const lama = permitku?.data.length; permitku = olahP(r); if (tekan && !r.galat) kabari(r.data.length > lama ? `${r.data.length - lama} permit baru masuk.` : 'Data sudah yang terbaru.'); } catch (e) { if (tekan) gagalApi(e); } finally { segarP = false; if (saya.username === aku && permitku) HP_.contains(document.activeElement) && document.activeElement.matches('input') ? tandaP() : gambarPermit(); }
+  try { const r = await api('permitSegar', { paksa: !!tekan }); if (saya.username !== aku) return; const lama = permitku?.data.length; permitku = olahP(r); if (tekan && !r.galat) kabari(r.data.length > lama ? `${r.data.length - lama} permit baru masuk.` : 'Data sudah yang terbaru.'); } catch (e) { if (tekan) gagalApi(e); } finally { segarP = false; if (saya.username === aku && permitku) HP_.contains(document.activeElement) && document.activeElement.matches('input') ? tandaP() : gambarPermit(); }
 }
 function tandaP() { const t = $('psaat'); if (t) t.textContent = segarP ? 'Memeriksa register…' : permitku?.saat ? 'Diperbarui ' + waktuE(permitku.saat) : ''; $('pulang')?.classList.toggle('putar', segarP); }
 
