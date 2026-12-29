@@ -16,9 +16,11 @@ const PIC_AGENDA = ['Muh. Edar', 'Almendo G. Lasera', 'Adam Wildan', 'Nicky'];
 // Tambah fitur baru = tambah satu baris di sini. Tab atas, menu samping, dan beranda mengikuti otomatis.
 // id: huruf kecil tanpa spasi (jangan 'beranda' atau 'akun'), kategori: id dari daftar di atas, url: folder halaman
 // unit: 'hpal' atau 'onc' (opsional, hanya tampil di area itu). Untuk Employee Evaluation diganti lewat tombol Atur menu di halamannya.
+// login: true (opsional, tidak pernah tampil tanpa login)
 // ikon: qr, stok, cuti, gudang, dokumen, hitung, link      khusus: 'admin' (opsional, hanya tampil untuk admin)
 const FITUR = [
   { id: 'qr', nama: 'QR Code Generator', ket: 'Buat QR untuk link, WiFi, kontak, atau label barang, satuan maupun massal.', kategori: 'alat', ikon: 'qr', url: 'alat/qr/' },
   { id: 'agenda', nama: 'Agenda', ket: 'Kalender kegiatan. HPAL dan ONC punya agenda sendiri.', kategori: 'alat', ikon: 'agenda', halaman: true },
   { id: 'evaluasi', nama: 'Employee Evaluation', ket: 'Buat dan kerjakan soal ujian, lalu lihat hasilnya.', kategori: 'operasional', ikon: 'evaluasi', halaman: true, unit: 'hpal', tiga: ['Tidak bisa melihat', 'Hanya mengerjakan', 'Bisa membuat soal'] },
+  { id: 'permit', nama: 'Maintenance Monitoring', ket: 'Permit pekerjaan di Permit Station 3 Acid Plant.', kategori: 'safety', ikon: 'permit', halaman: true, unit: 'hpal', login: true },
 ];
