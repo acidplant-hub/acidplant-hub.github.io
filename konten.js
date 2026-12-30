@@ -437,7 +437,7 @@ $('ntambahlink').onclick = () => { barisLink(); $('ntautan').lastChild.firstChil
 const daftarLink = () => [...$('ntautan').children].map(b => { const [n, u] = b.querySelectorAll('input'); return { n: n.value.trim(), u: u.value.trim() }; }).filter(x => x.u);
 /** Link LMS (…/exec?tampilan=lms&k=…) dibuka dengan halaman alat/lms di website ini. Link lain dibuka apa adanya. */
 /** Dashboard HTML milik website untuk sistem yang link-nya memuat ?tampilan=… */
-const DASBOR = { lms: 'alat/lms/index.html?v=8#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=18#', pengajuan: 'alat/pengajuan/index.html?v=1#' };
+const DASBOR = { lms: 'alat/lms/index.html?v=9#', inventory: 'alat/inventory/index.html?v=6#', roster: 'alat/roster/index.html?v=19#', pengajuan: 'alat/pengajuan/index.html?v=2#' };
 const alamatSistem = u => { const t = /^https:\/\/script\.google\.com\/[^?]+\/exec\?tampilan=(lms|inventory|roster|pengajuan)&/.exec(u); return t ? DASBOR[t[1]] + encodeURIComponent(u) : u; };
 /** Menampilkan sistem lain (web app Google) di dalam halaman, satu tombol per link. Alamatnya baru diminta saat menunya dibuka. */
 async function bukaSistem(m, awal = 0) {
@@ -469,6 +469,14 @@ addEventListener('message', async e => {
     try { const { tautan } = await api('sistemBuka', { id: m.id }); if (!masih()) return jawab(''); if (tautan.some(t => /[?&]tampilan=lms(&|$)/.test(t.u))) { location.hash = '#' + m.id; return; } } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); if (!masih()) return jawab(''); }
   }
   jawab('Menu Leave Management System tidak ditemukan, atau akun ini belum diberi akses.');
+});
+/** Approval cuti di LMS menampilkan roster satu jabatan. Alamat Roster hanya diberikan kalau akun ini memang punya akses ke menunya. */
+addEventListener('message', async e => {
+  if (e.origin !== location.origin || e.data?.mintaRoster !== true || ![...document.querySelectorAll('#ruang iframe')].some(f => f.contentWindow === e.source)) return;
+  for (const m of menuku.filter(m => m.tipe === 'sistem').sort((a, b) => /roster/i.test(b.nama) - /roster/i.test(a.nama))) {
+    try { const u = (await api('sistemBuka', { id: m.id })).tautan.map(t => t.u).find(u => /[?&]tampilan=roster(&|$)/.test(u)); if (u) return e.source?.postMessage({ roster: u }, location.origin); } catch (x) { if (x.kode === 'SESI') return layarMasuk(x.message); }
+  }
+  e.source?.postMessage({ roster: '' }, location.origin);
 });
 /** Notifikasi pengajuan cuti membuka LMS langsung di Manage Employee Leave (#idmenu/kelola). LMS yang baru dimuat memberi tahu saat sudah siap. */
 const mintaKelola = {};

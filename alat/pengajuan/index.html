@@ -12,7 +12,7 @@ input,select{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;
 :focus-visible{outline:3px solid #0b5cff;outline-offset:1px}.dua{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px}
 fieldset{border:0;margin:0;padding:0}.jn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.jn label{position:relative;display:flex;align-items:center;min-height:54px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;line-height:1.25;cursor:pointer}.jn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.jn label:has(:checked){background:var(--deep);border-color:var(--deep);color:#fff}.jn label:has(:focus-visible){outline:3px solid #0b5cff;outline-offset:1px}
 button{font:inherit;font-weight:600;min-height:52px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--kt);color:inherit;cursor:pointer;touch-action:manipulation}button.y{background:var(--sulfur);border-color:var(--sulfur);color:#00352d}button:disabled{opacity:.6;cursor:default}
-.ps{padding:13px 16px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;background:light-dark(#e6efeb,#1b2f29)}.bad{background:light-dark(#fdeae6,#3c1c16);color:var(--bad)}.hasil h2{font-size:22px}.hasil .no{font:750 24px var(--fh);overflow-wrap:anywhere}
+.ps{padding:13px 16px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;background:light-dark(#e6efeb,#1b2f29)}.bad{background:light-dark(#fdeae6,#3c1c16);color:var(--bad)}.kuning{background:light-dark(#fdf3d3,#3d3414)}.hasil h2{font-size:22px}.hasil .no{font:750 24px var(--fh);overflow-wrap:anywhere}
 dialog{width:min(480px,calc(100vw - 28px));border:0;border-radius:16px;padding:22px;background:var(--kt);color:inherit;box-shadow:0 24px 70px #001f1a66}dialog::backdrop{background:#001f1a9e}dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:16px 0 20px}dt{color:var(--mut)}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}.br{display:flex;gap:10px}.br button{flex:1}
 @media(max-width:560px){main{padding:14px 10px 28px}h1{font-size:22px}form,.hasil{padding:16px 14px;border-radius:16px}.dua{grid-template-columns:1fr}.jn label{padding:8px 12px;font-size:15px}}
 </style><script src="../../tema.js?v=1"></script></head><body><main><script>if (parent !== window) document.documentElement.classList.add('sisip')</script>
@@ -25,7 +25,7 @@ dialog{width:min(480px,calc(100vw - 28px));border:0;border-radius:16px;padding:2
 <div class="dua" id="saldo"><label data-s="EXTRA"><span id="tekstra"></span><input id="ekstra" inputmode="numeric" maxlength="2" value="0"><small>Dalam hari. Isi 0 bila tidak ada.</small></label><label data-s="ANNUAL"><span id="ttahunan"></span><input id="tahunan" inputmode="numeric" maxlength="2" value="0"><small>Dalam hari. Isi 0 bila tidak ada.</small></label></div>
 <p class="ps bad" id="pesan" role="alert" hidden></p><button class="y" id="kirim">Periksa dan kirim</button></div></form>
 <section class="hasil" id="hasil" tabindex="-1" hidden><h2>Pengajuan terkirim</h2><div><small>Nomor pengajuan</small><p class="no" id="hno"></p></div><p class="ps" id="hpesan"></p><p id="hwa"></p><button type="button" id="lagi">Buat pengajuan lain</button></section>
-</main><dialog id="yakin" aria-labelledby="yj"><h2 id="yj">Kirim pengajuan ini?</h2><dl id="ring"></dl><div class="br"><button id="batal" type="button">Ubah lagi</button><button class="y" id="ya" type="button">Kirim</button></div></dialog>
+</main><dialog id="yakin" aria-labelledby="yj"><h2 id="yj">Kirim pengajuan ini?</h2><dl id="ring"></dl><p class="ps" id="kuota" role="status" style="margin:0 0 18px" hidden></p><div class="br"><button id="batal" type="button">Ubah lagi</button><button class="y" id="ya" type="button">Kirim</button></div></dialog>
 <script>
 // Alamat sistem dan kuncinya dikirim website lewat bagian # (tidak ikut ke server GitHub). Tidak ada data yang disimpan di file ini.
 const $ = i => document.getElementById(i), el = (t, x = '') => { const e = document.createElement(t); e.textContent = x; return e; };
@@ -56,8 +56,16 @@ function periksa() {
 }
 $('fm').onsubmit = e => {
   e.preventDefault(); if (sibuk || !periksa()) return;
-  $('ring').replaceChildren(...[['Jenis', J.nama], ['Nama', $('nama').value], ['Jabatan', $('jabatan').value], ['WhatsApp', $('wa').value.trim()], ada('DATE') && ['Mulai cuti', tgl($('tanggal').value)], ada('DAYS') && ['Jumlah', +$('hari').value + ' hari'], ada('EXTRA') && ['Ekstra', +$('ekstra').value + ' hari'], ada('ANNUAL') && ['Tahunan/spesial', +$('tahunan').value + ' hari']].filter(Boolean).flatMap(([a, b]) => [el('dt', a), el('dd', b)])); $('yakin').showModal();
+  $('ring').replaceChildren(...[['Jenis', J.nama], ['Nama', $('nama').value], ['Jabatan', $('jabatan').value], ['WhatsApp', $('wa').value.trim()], ada('DATE') && ['Mulai cuti', tgl($('tanggal').value)], ada('DAYS') && ['Jumlah', +$('hari').value + ' hari'], ada('EXTRA') && ['Ekstra', +$('ekstra').value + ' hari'], ada('ANNUAL') && ['Tahunan/spesial', +$('tahunan').value + ' hari']].filter(Boolean).flatMap(([a, b]) => [el('dt', a), el('dd', b)])); cekKuota(); $('yakin').showModal();
 };
+/** Informasi saja: pengajuan tetap bisa dikirim walaupun batasnya sudah penuh. Kalau pemeriksaannya gagal, keterangannya tidak ditampilkan. */
+let urutKuota = 0;
+async function cekKuota() {
+  const n = ++urutKuota, jab = $('jabatan').value; tampil('kuota', ada('DATE') ? 'Memeriksa jumlah cuti di jabatan ini…' : ''); $('kuota').className = 'ps'; if (!ada('DATE')) return;
+  let r = null; try { r = await api('cekBatas', { jenis: J.id, jabatan: jab, nama: $('nama').value, tanggal: $('tanggal').value, hari: $('hari').value.trim(), ekstra: $('ekstra').value.trim(), tahunan: $('tahunan').value.trim() }); } catch {} if (n !== urutKuota) return;
+  if (!r?.batas) return tampil('kuota', ''); const lebih = r.lain >= r.batas; $('kuota').className = lebih ? 'ps kuning' : 'ps';
+  tampil('kuota', lebih ? `Sudah ada ${r.lain} orang ${jab} yang cuti atau mengajukan cuti di sekitar tanggal ini. Batasnya ${r.batas} orang.\nPengajuan tetap bisa dikirim, keputusannya ada di atasan.` : r.lain ? `Ada ${r.lain} orang ${jab} lain yang cuti di sekitar tanggal ini. Masih dalam batas ${r.batas} orang.` : `Belum ada ${jab} lain yang cuti di sekitar tanggal ini. Batasnya ${r.batas} orang.`);
+}
 $('batal').onclick = () => $('yakin').close();
 $('ya').onclick = async () => {
   $('yakin').close(); if (sibuk) return; sibuk = true; const b = $('kirim'), t = b.textContent; b.disabled = true; b.textContent = 'Memeriksa dan mengirim…';
