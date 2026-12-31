@@ -28,7 +28,9 @@ let menuku = [], dimuat = false; // dimuat: daftar menu dari server sudah diteri
 const TINGKAT = ['tidak', 'lihat', 'isi'];
 function aturAkses(akses, kunci, area) { if (akses[kunci]) return akses[kunci]; const b = (area ? [area] : UNIT.map(u => u.id)).map(u => akses['baru-' + u]).filter(Boolean).map(x => TINGKAT.indexOf(x)); return b.length ? TINGKAT[Math.min(...b)] : ''; }
 const kunciFitur = (f, area) => f.id === 'agenda' ? 'agenda-' + area : 'f-' + f.id;
-const aksesFitur = (f, area) => adm() ? 'isi' : saya === TAMU ? (TAMU.akses[kunciFitur(f, area)] === 'lihat' ? 'lihat' : 'tidak') : aturAkses(saya.akses || {}, kunciFitur(f, area), f.id === 'agenda' ? area : '') || 'isi';
+/** Fitur dengan bawaan: hak penuhnya harus dipilih langsung untuk akun itu. Sama dengan aksesAlat_ di Kode.gs. */
+const batasBawaan = (f, akses, kunci, area) => { const v = aturAkses(akses, kunci, area); return f.bawaan && !akses[kunci] && v !== 'tidak' ? f.bawaan : v; };
+const aksesFitur = (f, area) => adm() ? 'isi' : saya === TAMU ? (TAMU.akses[kunciFitur(f, area)] === 'lihat' ? 'lihat' : 'tidak') : batasBawaan(f, saya.akses || {}, kunciFitur(f, area), f.id === 'agenda' ? area : '') || 'isi';
 const boleh = () => [...FITUR.filter(f => (!f.khusus || f.khusus === saya.peran) && UNIT.some(u => aksesFitur(f, u.id) !== 'tidak')), ...menuku.map(m => ({ ...m, menu: m, ikon: { tabel: 'tabel', sistem: 'sistem' }[m.tipe] || 'dokumen' }))];
 
 // Area yang sedang dipilih. Ini hanya mengatur tampilan; hak akses tetap diatur per menu dan per akun.
@@ -42,7 +44,7 @@ function lepasSesi() {
   saya = TAMU; SESI.tulis(null);
   for (const f of Object.values(bingkai)) f.remove(); bingkai = {}; akun = []; $('takun').textContent = '';
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
-  menuku = []; dimuat = false; bersihKonten(); bersihAgenda(); bersihEvaluasi(); bersihPermit();
+  menuku = []; dimuat = false; bersihKonten(); bersihAgenda(); bersihEvaluasi(); bersihPermit(); bersihInspeksi();
 }
 function layarTamu() { lepasSesi(); if (/^#(akun|setting|agenda|evaluasi|permit|m[0-9a-f]{12})/.test(location.hash) || location.hash === '#tulis') history.replaceState(null, '', '#beranda'); layarUtama(TAMU); muatAwal(); }
 function layarMasuk(pesan = '') {
@@ -153,6 +155,7 @@ function rute() {
   if (!$('masuk').hidden) return;
   let [h, folder] = location.hash.slice(1).split('/'); h ||= 'beranda'; if (h === 'akun') { h = 'setting'; folder = 'akun'; } const f = boleh().find(f => f.id === h); if (h === 'agenda' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka agenda.');
   if (h === 'permit' && saya === TAMU && dimuat) return layarMasuk('Masuk dulu untuk membuka Maintenance Monitoring.');
+  if (h === 'inspeksi' && saya === TAMU && dimuat) return layarMasuk('Masuk dulu untuk membuka Emergency Equipment Inspection Monitoring.');
   if (h === 'evaluasi' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka ujian.');
   if (saya === TAMU && !f && dimuat && /^m[0-9a-f]{12}$/.test(h)) return layarMasuk('Halaman ini perlu login. Silakan masuk.'); // misalnya dari QR code
   const post = /^post-/.test(h), tulis = h === 'tulis' && saya.posting;
@@ -167,14 +170,14 @@ function rute() {
   const rumah = h === 'beranda'; $('kerangka').classList.toggle('rumah', rumah); warnaAtas();
   if (rumah) { document.querySelector('.hero').append($('unit')); $('laut').append($('tab'), $('kemasuk'), $('laci')); } else { $('bar').append($('unit'), $('tab'), $('kemasuk')); $('kerangka').append($('laci')); }
   const sistem = f?.menu?.tipe === 'sistem'; $('kerangka').classList.toggle('alat', !!f && !f.halaman && (!f.menu || sistem)); $('kerangka').classList.toggle('agenda', h === 'agenda');
-  $('h-beranda').hidden = !rumah; $('h-setting').hidden = h !== 'setting'; $('h-agenda').hidden = h !== 'agenda'; $('h-evaluasi').hidden = h !== 'evaluasi'; $('h-permit').hidden = h !== 'permit'; if (h !== 'evaluasi') $('kerangka').classList.remove('ujian'); $('h-baca').hidden = !post; $('h-tulis').hidden = !tulis; $('h-menu').hidden = !f?.menu || sistem;
+  $('h-beranda').hidden = !rumah; $('h-setting').hidden = h !== 'setting'; $('h-agenda').hidden = h !== 'agenda'; $('h-evaluasi').hidden = h !== 'evaluasi'; $('h-permit').hidden = h !== 'permit'; $('h-inspeksi').hidden = h !== 'inspeksi'; if (h !== 'evaluasi') $('kerangka').classList.remove('ujian'); $('h-baca').hidden = !post; $('h-tulis').hidden = !tulis; $('h-menu').hidden = !f?.menu || sistem;
   // Alat tetap terbuka di belakang layar, jadi isiannya tidak hilang saat pindah menu.
   if (f && !f.menu && !f.halaman && !bingkai[h]) { const i = bingkai[h] = el('iframe'); i.src = f.url; i.title = f.nama; $('ruang').append(i); }
   if (sistem && !bingkai[h]) bukaSistem(f.menu);
   if (sistem && folder === 'kelola') bukaKelola(h);
   for (const id in bingkai) bingkai[id].hidden = id !== h;
   $('ruang').scrollTop = 0;
-  if (h === 'setting') bukaSetting(folder); else if (h === 'agenda') bukaAgenda(folder); else if (h === 'evaluasi') bukaEvaluasi(); else if (h === 'permit') bukaPermit(); else if (post) bukaPost(h.slice(5)); else if (tulis) siapTulis(); else if (f?.menu && !sistem) bukaMenu(f.menu, folder);
+  if (h === 'setting') bukaSetting(folder); else if (h === 'agenda') bukaAgenda(folder); else if (h === 'evaluasi') bukaEvaluasi(); else if (h === 'permit') bukaPermit(); else if (h === 'inspeksi') bukaInspeksi(); else if (post) bukaPost(h.slice(5)); else if (tulis) siapTulis(); else if (f?.menu && !sistem) bukaMenu(f.menu, folder);
 }
 addEventListener('hashchange', rute);
 
@@ -292,10 +295,10 @@ function bukaAkun(a) {
 let pilihAkses = {}, areaAkun = UNIT[0].id; const NAMA_TINGKAT = { tidak: 'Tidak bisa melihat', lihat: 'Viewer', isi: 'Editor' };
 /** Semua yang bisa diatur di satu area. bawaan: akses kalau tidak diatur. */
 function daftarAkses(area) {
-  const f = FITUR.filter(f => !f.khusus && (!f.unit || f.unit === area)).map(f => ({ kategori: f.kategori, nama: f.nama, kunci: kunciFitur(f, area), area: f.id === 'agenda' ? area : '', alat: f.id !== 'agenda' && !f.tiga, tiga: f.tiga, bawaan: 'isi' }));
+  const f = FITUR.filter(f => !f.khusus && (!f.unit || f.unit === area)).map(f => ({ kategori: f.kategori, nama: f.nama, kunci: kunciFitur(f, area), area: f.id === 'agenda' ? area : '', alat: f.id !== 'agenda' && !f.tiga, tiga: f.tiga, bawaan: f.bawaan || 'isi', batas: f.bawaan }));
   return [...f, ...menuku.filter(m => !m.unit || m.unit === area).map(m => ({ kategori: m.kategori, nama: m.nama, kunci: m.id, area: m.unit, khusus: m.lihat === 'admin', tanpaKunci: m.tipe === 'sistem' && !m.adaKunci, bawaan: m.lihat === 'admin' ? 'tidak' : m.tipe === 'sistem' || m.tambah === 'admin' ? 'lihat' : 'isi' }))];
 }
-const bawaanAkses = x => x.khusus ? 'tidak' : aturAkses({ ...pilihAkses, [x.kunci]: '' }, x.kunci, x.area) || x.bawaan;
+const bawaanAkses = x => x.khusus ? 'tidak' : batasBawaan({ bawaan: x.batas }, { ...pilihAkses, [x.kunci]: '' }, x.kunci, x.area) || x.bawaan;
 function aksesAkun() {
   const w = $('iasistem'), semua = daftarAkses(areaAkun), nm = UNIT.find(u => u.id === areaAkun).nama; w.textContent = '';
   if ($('aperan').value === 'admin') { w.append(el('p', sunting?.utama ? 'Akun utama tidak dibatasi pengaturan apa pun. Semua data bisa dilihat, diubah, dan dihapus.' : 'Admin bisa melihat semua menu. Dokumen dan postingan milik orang lain hanya bisa diubah atau dihapus oleh pemiliknya dan akun utama.', 'info')); return; }

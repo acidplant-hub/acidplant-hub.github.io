@@ -22,5 +22,6 @@ const FITUR = [
   { id: 'qr', nama: 'QR Code Generator', ket: 'Buat QR untuk link, WiFi, kontak, atau label barang, satuan maupun massal.', kategori: 'alat', ikon: 'qr', url: 'alat/qr/' },
   { id: 'agenda', nama: 'Agenda', ket: 'Kalender kegiatan. HPAL dan ONC punya agenda sendiri.', kategori: 'alat', ikon: 'agenda', halaman: true },
   { id: 'evaluasi', nama: 'Employee Evaluation', ket: 'Buat dan kerjakan soal ujian, lalu lihat hasilnya.', kategori: 'operasional', ikon: 'evaluasi', halaman: true, unit: 'hpal', tiga: ['Tidak bisa melihat', 'Hanya mengerjakan', 'Bisa membuat soal'] },
+  { id: 'inspeksi', nama: 'Emergency Equipment Inspection Monitoring', ket: 'Hasil inspeksi APAR per kuartal di mapping Acid Plant.', kategori: 'safety', ikon: 'inspeksi', halaman: true, unit: 'hpal', login: true, tiga: ['Tidak bisa melihat', 'Hanya melihat', 'Bisa mengisi inspeksi'], bawaan: 'lihat' },
   { id: 'permit', nama: 'Maintenance Monitoring', ket: 'Permit pekerjaan di Permit Station 3 Acid Plant.', kategori: 'safety', ikon: 'permit', halaman: true, unit: 'hpal', login: true },
 ];
