@@ -143,7 +143,7 @@ const aktifP = (x, d) => x.mulai && x.mulai <= d && !jedaP(x, d) && (x.sampai ? 
 function gambarPermit() {
   const y = $('ruang').scrollTop, tab = (v, t) => X('button', { type: 'button', 'aria-pressed': lihatP === v, onclick: () => { lihatP = v; gambarPermit(); } }, t), isi = X('div', { id: 'pisi' });
   const lonceng = tombolIkon('lonceng', 'Atur notifikasi permit', () => { dariPermit = true; $('agnotif').click(); }), ulang = tombolIkon('ulang', 'Periksa register sekarang', () => segarkanP(true)), nama = adm() && tombolIkon('orang', 'Atur daftar nama LOTO Fabrikasi', () => aturNamaL('fabrikasi')); ulang.id = 'pulang';
-  isiP(HP_, X('div', { k: 'evdas pmt' }, X('div', { k: 'evkdas' }, X('div', null), X('div', null, el('h2', 'Maintenance Monitoring'), X('p', { k: 'evmeta' }, 'Permit Station 3, Acid Plant', X('span', { id: 'psaat' }))), X('div', { k: 'baris' }, nama, lonceng, ulang)),
+  isiP(HP_, X('div', { k: 'evdas pmt' }, X('div', { k: 'evkdas' }, X('div', null), X('div', null, el('h2', 'Maintenance Monitoring'), X('p', { k: 'evmeta' }, 'Permit Station 3, Acid Plant', X('span', { id: 'psaat' }))), X('div', { k: 'baris' }, nama, saya !== TAMU && lonceng, ulang)),
     permitku.galat && X('p', { k: 'evcatat' }, permitku.galat + ' Yang tampil adalah salinan terakhir yang berhasil.'),
     X('div', { k: 'pilih evtab', role: 'group', 'aria-label': 'Pilih tampilan' }, tab('hari', 'Harian'), tab('ringkas', 'Ringkasan'), tab('riwayat', 'Riwayat')), isi));
   lihatP === 'ringkas' ? ringkasP(isi) : lihatP === 'riwayat' ? riwayatP(isi) : harianP(isi); $('ruang').scrollTop = y; tandaP();

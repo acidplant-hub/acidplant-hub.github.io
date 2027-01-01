@@ -235,3 +235,4 @@ html,body{overscroll-behavior-x:none}
 .silau{inset:0;background:#e9f1ff;opacity:0;animation:silau 11s linear infinite}@keyframes silau{0%,60%,64%,100%{opacity:0}60.800%{opacity:.3}62%{opacity:.08}62.800%{opacity:.2}}.kilat path{fill:#fff6c9;opacity:0;animation:kilat 11s linear infinite}@keyframes kilat{0%,60%,65%,100%{opacity:0}60.600%,63%{opacity:1}}
 .awan,.benda{transition:opacity 1.5s}.benda{transition:transform 1.9s cubic-bezier(.2,.75,.25,1),opacity .8s}#cuacal.diam div{animation-play-state:paused}
 #cuacab{display:block;margin:2px 0 0;padding:6px 0;border:0;background:none;color:inherit;font:600 15px "IBM Plex Sans",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}#cuacab[hidden]{display:none}#cuacab:disabled{opacity:.75}
+.tarea{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--mut)}.tarea select{width:auto;margin:0}

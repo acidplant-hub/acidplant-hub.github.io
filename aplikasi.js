@@ -46,7 +46,7 @@ function lepasSesi() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   menuku = []; dimuat = false; bersihKonten(); bersihAgenda(); bersihEvaluasi(); bersihPermit(); bersihInspeksi();
 }
-function layarTamu() { lepasSesi(); if (/^#(akun|setting|agenda|evaluasi|permit|m[0-9a-f]{12})/.test(location.hash) || location.hash === '#tulis') history.replaceState(null, '', '#beranda'); layarUtama(TAMU); muatAwal(); }
+function layarTamu() { lepasSesi(); if (/^#(akun|setting|agenda|evaluasi|permit|inspeksi|m[0-9a-f]{12})/.test(location.hash) || location.hash === '#tulis') history.replaceState(null, '', '#beranda'); layarUtama(TAMU); muatAwal(); }
 function layarMasuk(pesan = '') {
   if (saya !== TAMU || pesan) lepasSesi();
   $('gambar1').append(document.querySelector('.gambar')); $('kerangka').hidden = true; $('masuk').hidden = false;
@@ -88,7 +88,7 @@ async function muatAwal() {
     else try { localStorage.setItem('aph-umum', JSON.stringify({ menu: r.menu, post: r.post, tamu: r.tamu })); } catch {}
     terimaPost(r.post);
     const dulu = aturAreaEval(r.areaEval) ? '' : JSON.stringify([saya, menuku]); if (!r.akun) TAMU.akses = r.tamu || {};
-    if (dulu !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); } else if (!r.akun && $('masuk').hidden && /^#(agenda|evaluasi|permit|m[0-9a-f]{12})/.test(location.hash)) rute();
+    if (dulu !== JSON.stringify([r.akun || TAMU, r.menu])) { menuku = r.menu; if ($('masuk').hidden) layarUtama(r.akun || TAMU); } else if (!r.akun && $('masuk').hidden && /^#(agenda|evaluasi|permit|inspeksi|m[0-9a-f]{12})/.test(location.hash)) rute();
     const g = KATEGORI.find(g => g.id === buka); if (g && $('masuk').hidden) bukaLaci(g, [...$('tab').children].find(b => b.dataset.id === g.id));
   } catch (e) { if (e.kode === 'SESI') layarMasuk(e.message); else { $('kabar').textContent = ''; $('epost').textContent = e.message; } }
 }
@@ -132,7 +132,7 @@ for (const w of [$('unit'), $('unit2'), $('untamu')]) w.append(...UNIT.map(u => 
 function pilihUnit(u) {
   unit = u; try { localStorage.setItem('aph-unit', u); } catch {}
   $('unit').style.setProperty('--ke', UNIT.findIndex(x => x.id === u)); for (const b of document.querySelectorAll('#unit button,#unit2 button,#untamu button')) b.setAttribute('aria-pressed', b.dataset.id === u);
-  saringTamu();
+  saringTamu(); window.gambarPost?.(); // postingan di Beranda mengikuti area; konten.js dimuat belakangan
 }
 pilihUnit(unit);
 function gantiUnit(u) {
@@ -154,8 +154,8 @@ function tandaiMenu(h, f) {
 function rute() {
   if (!$('masuk').hidden) return;
   let [h, folder] = location.hash.slice(1).split('/'); h ||= 'beranda'; if (h === 'akun') { h = 'setting'; folder = 'akun'; } const f = boleh().find(f => f.id === h); if (h === 'agenda' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka agenda.');
-  if (h === 'permit' && saya === TAMU && dimuat) return layarMasuk('Masuk dulu untuk membuka Maintenance Monitoring.');
-  if (h === 'inspeksi' && saya === TAMU && dimuat) return layarMasuk('Masuk dulu untuk membuka Emergency Equipment Inspection Monitoring.');
+  if (h === 'permit' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka Maintenance Monitoring.');
+  if (h === 'inspeksi' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka Emergency Equipment Inspection Monitoring.');
   if (h === 'evaluasi' && saya === TAMU && !f && dimuat) return layarMasuk('Masuk dulu untuk membuka ujian.');
   if (saya === TAMU && !f && dimuat && /^m[0-9a-f]{12}$/.test(h)) return layarMasuk('Halaman ini perlu login. Silakan masuk.'); // misalnya dari QR code
   const post = /^post-/.test(h), tulis = h === 'tulis' && saya.posting;
@@ -248,11 +248,11 @@ async function muatTamu() {
 }
 function gambarTamu() {
   const w = $('itamu'), info = new Map(aturTamu.menu.map(m => [m.id, m])), nmUnit = u => UNIT.find(x => x.id === u)?.nama || 'HPAL dan ONC'; w.textContent = '';
-  const semua = [...FITUR.filter(f => !f.khusus && !f.login).flatMap(f => f.id === 'agenda' ? UNIT.map(u => ({ kategori: f.kategori, id: 'agenda-' + u.id, unit: u.id, nama: f.nama + ' ' + u.nama, ket: 'Semua kegiatan dan PIC di area ini', buka: aturTamu.fitur['agenda-' + u.id] === 'lihat' })) : [{ kategori: f.kategori, id: 'f-' + f.id, unit: f.unit, nama: f.nama, ket: f.id === 'evaluasi' ? (f.unit ? f.unit.toUpperCase() : 'HPAL dan ONC') + '. Terbuka otomatis selama ada ujian untuk siapa saja' : 'HPAL dan ONC', buka: aturTamu.fitur['f-' + f.id] === 'lihat' }]),
+  const semua = [...UNIT.map(u => ({ kategori: 'beranda', id: 'post-' + u.id, unit: u.id, nama: 'Postingan ' + u.nama, ket: 'Semua postingan di Beranda area ini, termasuk yang tampil di HPAL dan ONC', buka: aturTamu.fitur['post-' + u.id] !== 'tidak' })), ...FITUR.filter(f => !f.khusus).flatMap(f => f.id === 'agenda' ? UNIT.map(u => ({ kategori: f.kategori, id: 'agenda-' + u.id, unit: u.id, nama: f.nama + ' ' + u.nama, ket: 'Semua kegiatan dan PIC di area ini', buka: aturTamu.fitur['agenda-' + u.id] === 'lihat' })) : [{ kategori: f.kategori, id: 'f-' + f.id, unit: f.unit, nama: f.nama, ket: f.id === 'evaluasi' ? (f.unit ? f.unit.toUpperCase() : 'HPAL dan ONC') + '. Terbuka otomatis selama ada ujian untuk siapa saja' : nmUnit(f.unit) + (f.umum ? '. ' + f.umum : ''), data: !!f.umum, buka: aturTamu.fitur['f-' + f.id] === 'lihat' }]),
     ...menuku.filter(m => info.has(m.id)).map(m => { const i = info.get(m.id); return { kategori: m.kategori, id: m.id, unit: m.unit, nama: m.nama, tipe: m.tipe, khusus: i.khusus, buka: i.buka, ket: nmUnit(m.unit) + '. ' + (i.khusus ? 'Khusus admin, jadi tidak bisa dibuka tanpa login' : m.tipe === 'dokumen' ? (i.publik ? i.publik + ' dokumen berakses "Semua orang" yang terlihat' : 'Belum ada dokumen berakses "Semua orang", jadi belum terlihat') : m.tipe === 'tabel' ? 'Seluruh isi tabel terlihat' : /pengajuan/i.test(m.nama) ? 'Formulir bisa diisi dan dikirim tanpa login' : 'Seluruh isi sistem terlihat, tanpa bisa mengisi') }; })];
-  for (const g of KATEGORI) {
+  for (const g of [{ id: 'beranda', nama: 'Beranda' }, ...KATEGORI]) {
     const d = semua.filter(x => x.kategori === g.id); if (!d.length) continue; w.append(el('h4', g.nama));
-    for (const x of d) { const l = el('label', '', 'saklar'), t = el('span', x.nama), i = el('input'); t.append(el('small', x.ket)); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = x.buka; i.disabled = !!x.khusus; i.dataset.kunci = x.id; i.dataset.nama = x.nama; i.dataset.awal = x.buka ? '1' : ''; if (x.tipe === 'sistem' || x.tipe === 'tabel') i.dataset.data = '1'; l.dataset.unit = x.unit || ''; l.append(t, i); w.append(l); }
+    for (const x of d) { const l = el('label', '', 'saklar'), t = el('span', x.nama), i = el('input'); t.append(el('small', x.ket)); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = x.buka; i.disabled = !!x.khusus; i.dataset.kunci = x.id; i.dataset.nama = x.nama; i.dataset.awal = x.buka ? '1' : ''; if (x.data || x.tipe === 'sistem' || x.tipe === 'tabel') i.dataset.data = x.tipe || 'fitur'; l.dataset.unit = x.unit || ''; l.append(t, i); w.append(l); }
   }
   saringTamu();
 }
@@ -264,7 +264,7 @@ $('ttutup').onclick = () => { for (const i of $('itamu').querySelectorAll('.sakl
 $('ftamu').onsubmit = async e => {
   e.preventDefault(); const ubah = [...$('itamu').querySelectorAll('input')].filter(i => i.checked !== !!i.dataset.awal), data = ubah.filter(i => i.checked && i.dataset.data).map(i => i.dataset.nama);
   if (!ubah.length) return kabari('Tidak ada yang diubah.');
-  if (data.length && !await yakin('Buka tanpa login?', data.join(', ') + ' akan bisa dilihat siapa pun di internet yang membuka website ini, termasuk nama dan data karyawan di dalamnya. Link sistem yang sudah pernah dibuka pengunjung bisa tetap mereka simpan walaupun menunya ditutup lagi.', 'Ya, buka')) return;
+  if (data.length && !await yakin('Buka tanpa login?', data.join(', ') + ' akan bisa dilihat siapa pun di internet yang membuka website ini, termasuk data di dalamnya.' + (ubah.some(i => i.checked && i.dataset.data === 'sistem') ? ' Link sistem yang sudah pernah dibuka pengunjung bisa tetap mereka simpan walaupun menunya ditutup lagi.' : ''), 'Ya, buka')) return;
   proses(e.target, 'etamu', async () => { aturTamu = await api('tamuSimpan', { atur: Object.fromEntries(ubah.map(i => [i.dataset.kunci, i.checked ? 'lihat' : 'tidak'])) }); gambarTamu(); kabari('Akses tanpa login disimpan.'); });
 };
 

@@ -158,23 +158,26 @@ $('dlihat').onclose = () => { const d = $('dlihat'); d.pdf?.destroy(); d.pdf = d
 
 // ---- postingan di Beranda
 let pos = null, total = 0;
+/** Postingan untuk area yang sedang dipilih. Yang tanpa area tampil di semua area. */
+const tutupPost = () => saya === TAMU && TAMU.akses['post-' + unit] === 'tidak', posArea = () => tutupPost() ? [] : pos.filter(p => !p.unit || p.unit === unit);
 function terimaPost(r) { pos = r.daftar; total = r.total; gambarPost(); }
 function gambarPost() {
   $('epost').textContent = ''; $('bpost').hidden = !saya.posting;
   const k = $('kabar'); k.textContent = '';
   if (!pos) $('utama').hidden = true;
   if (!pos) return k.append(el('p', 'Memuat postingan…', 'info'));
-  if (!pos.length) { const h = el('div', '', 'hampa'); h.append(el('h3', 'Belum ada postingan'), el('p', saya.posting ? 'Mulai dengan bacaan pertama, misalnya tentang HIRADC.' : 'Bacaan dan pengumuman kantor akan muncul di sini.')); k.append(h); }
+  const l = posArea(), nm = UNIT.find(u => u.id === unit).nama, sisa = !tutupPost() && pos.length < total;
+  if (!l.length && !sisa) { const h = el('div', '', 'hampa'); h.append(el('h3', tutupPost() ? 'Masuk untuk membaca postingan ' + nm : 'Belum ada postingan ' + nm), el('p', tutupPost() ? 'Postingan area ini hanya untuk yang sudah login.' : saya.posting ? 'Mulai dengan bacaan pertama, misalnya tentang HIRADC.' : 'Bacaan dan pengumuman kantor akan muncul di sini.')); k.append(h); }
   // Baris terakhir selalu penuh selama masih ada yang bisa dimuat.
-  if (pos.length !== 1) k.append(...pos.slice(0, pos.length < total && pos.length % 2 ? -1 : undefined).map((p, i) => kartuPost(p, i)));
+  if (l.length !== 1) k.append(...l.slice(0, sisa && l.length % 2 ? -1 : undefined).map((p, i) => kartuPost(p, i)));
   gambarUtama();
-  $('lagi').hidden = pos.length >= total;
+  $('lagi').hidden = !sisa; if (!l.length && sisa && !$('lagi').disabled) $('lagi').click(); // semua yang sudah dimuat milik area lain
 }
 function kartuPost(p, i, kelas = 'pos') {
   const a = el('a', '', kelas), g = el('figure'), t = el('div'); a.href = '#post-' + p.id; a.style.setProperty('--i', i % 9);
   if (p.sampul.startsWith('data:image/jpeg')) { const m = el('img'); m.src = p.sampul; m.alt = ''; m.draggable = false; g.append(m); } else g.append(el('b', p.topik || 'Acid Plant Official'));
   if (p.topik) t.append(el('span', p.topik, 'topik'));
-  t.append(el('h3', p.judul), el('p', p.ringkas.replace(/^\[([^\]]*)(\]\(.*)?$/, '$1')), el('small', p.oleh + ', ' + tgl(p.dibuat))); a.append(g, t); return a;
+  t.append(el('h3', p.judul), el('p', p.ringkas.replace(/^\[([^\]]*)(\]\(.*)?$/, '$1')), el('small', [p.oleh, tgl(p.dibuat), p.unit && UNIT.find(u => u.id === p.unit)?.nama].filter(Boolean).join(', '))); a.append(g, t); return a;
 }
 
 // ---- postingan utama: bergeser sendiri, bisa juga digeser dengan jari, tombol, atau tombol panah
@@ -183,7 +186,7 @@ const pelan = matchMedia('(prefers-reduced-motion:reduce)');
 let utama = [], jejak = '', jeda = pelan.matches, tunda = 0;
 const lebarRel = () => $('rel').clientWidth || 1, urut = () => Math.round($('rel').scrollLeft / lebarRel());
 function gambarUtama() {
-  utama = pos.slice(0, JUMLAH); $('utama').hidden = !utama.length;
+  utama = posArea().slice(0, JUMLAH); $('utama').hidden = !utama.length;
   const j = JSON.stringify(utama.map(p => [p.id, p.diubah])); if (j === jejak) return; jejak = j;
   const s = utama.map((p, i) => { const a = kartuPost(p, i, 'slide'); a.setAttribute('aria-label', p.judul + ', ' + (i + 1) + ' dari ' + utama.length); return a; });
   // Salinan slide pertama di ujung, supaya putaran dari terakhir ke pertama tetap bergeser ke arah yang sama.
@@ -217,7 +220,7 @@ setInterval(() => {
   if (diam) { terakhir = Date.now(); return; }
   if (Date.now() - terakhir >= GANTI) { terakhir = Date.now(); langkah(1); }
 }, 250);
-$('lagi').onclick = async e => { e.target.disabled = true; try { const r = await api('postDaftar', { mulai: pos.length }), ada = new Set(pos.map(p => p.id)); pos.push(...r.daftar.filter(p => !ada.has(p.id))); total = r.total; gambarPost(); } catch (x) { gagalApi(x, 'epost'); } e.target.disabled = false; };
+$('lagi').onclick = async e => { e.target.disabled = true; try { const n = posArea().length; let r; do { r = await api('postDaftar', { mulai: pos.length }); const ada = new Set(pos.map(p => p.id)), baru = r.daftar.filter(p => !ada.has(p.id)); pos.push(...baru); total = baru.length ? r.total : pos.length; } while (posArea().length === n && pos.length < total); gambarPost(); } catch (x) { gagalApi(x, 'epost'); } e.target.disabled = false; };
 // ---- link dan tombol di postingan
 const BENTUK = [['kotak', 'Kotak'], ['bulat', 'Membulat'], ['kapsul', 'Kapsul']], WARNA = [['#00463c', 'Hijau tua'], ['#2b8374', 'Hijau laut'], ['#f5d938', 'Kuning'], ['#1f5fa8', 'Biru'], ['#b32c18', 'Merah'], ['#26313d', 'Abu tua']];
 const ARAH = { link: 'Buka link', buka: 'Buka dokumen', unduh: 'Unduh dokumen', ujian: 'Kerjakan ujian' }, NAMA_AKSES = { publik: 'Bisa dibuka semua orang, juga tanpa login.', user: 'Hanya bisa dibuka setelah login.', admin: 'Hanya bisa dibuka admin.' };
@@ -295,13 +298,13 @@ let naskah = null; // { id, blok: [{ t, v, id, blob, url }] }
 const tinggi = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 $('bpost').onclick = () => { if (naskah?.id) naskah = null; location.hash = 'tulis'; };
 async function mulaiTulis(p) {
-  naskah = { id: p.id, blok: p.blok.map(bacaBlok) }; $('tjudul').value = p.judul; $('ttopik').value = p.topik; naskah.siap = true;
+  naskah = { id: p.id, blok: p.blok.map(bacaBlok) }; $('tjudul').value = p.judul; $('ttopik').value = p.topik; $('tunit').value = p.unit || ''; naskah.siap = true;
   location.hash = 'tulis';
   for (const b of naskah.blok) if (b.t === 'f') ambilBerkas(b.id).then(f => { b.url = f.url; if (b.img) b.img.src = f.url; }, () => {});
 }
 function siapTulis() {
   ALAT.bilah ||= buatBilah(); $('tblok').before(ALAT.bilah); ALAT.kini = null; tandaiAlat();
-  if (!naskah) { naskah = { blok: [{ t: 'p', v: '' }] }; $('tjudul').value = $('ttopik').value = ''; }
+  if (!naskah) { naskah = { blok: [{ t: 'p', v: '' }] }; $('tjudul').value = $('ttopik').value = $('tunit').value = ''; }
   $('ltopik').replaceChildren(...[...new Set(['Safety', 'HIRADC', 'Operation', 'Pengumuman', ...(pos || []).map(p => p.topik)])].filter(Boolean).map(t => new Option(t)));
   $('tkirim').textContent = naskah.id ? 'Simpan perubahan' : 'Terbitkan'; $('etulis').textContent = ''; gambarBlok(); tinggi($('tjudul'));
 }
@@ -397,7 +400,7 @@ $('h-tulis').onsubmit = e => {
     for (const b of foto) { i++; if (!b.id) { $('tkirim').textContent = `Mengunggah foto ${i} dari ${foto.length}…`; b.id = await unggah(b.blob, b.nama, 'post'); } }
     $('tkirim').textContent = 'Memproses…';
     const awal = foto[0] && (foto[0].url || (await ambilBerkas(foto[0].id)).url);
-    const bergaya = kirim.some(x => x.r || x.z), r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' || x.a === 'ujian' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
+    const bergaya = kirim.some(x => x.r || x.z), r = await api('postSimpan', { id: n.id, judul: $('tjudul').value, topik: $('ttopik').value, unit: $('tunit').value, blok: kirim.map((x, k) => ({ ...x, id: x.isi || x.a === 'link' || x.a === 'ujian' ? undefined : n.blok[k].id })), sampul: awal ? await buatSampul(awal) : '' });
     naskah = null; terimaPost(r.post); location.hash = 'post-' + r.id; kabari(n.id ? 'Perubahan disimpan.' : 'Postingan terbit.');
     if (bergaya && !r.kaya) kabari('Tulisannya terbit, tetapi pengaturan hurufnya belum tersimpan. Admin perlu memasang Kode.gs versi baru.');
   }).finally(() => { if (naskah) $('tkirim').textContent = naskah.id ? 'Simpan perubahan' : 'Terbitkan'; });
