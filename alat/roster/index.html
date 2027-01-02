@@ -420,7 +420,7 @@ $('ftgl').onchange = () => { fTgl = $('ftgl').value; gantiSaring(); }; $('fini')
 $('fshift').onclick = e => { const c = e.target.closest('button')?.dataset.fs; if (!c) return; fShift.has(c) ? fShift.delete(c) : fShift.add(c); gantiSaring(); };
 $('qa').oninput = () => D && anggota(); $('snama').oninput = $('sjenis').onchange = () => D && perubahan();
 /* Halaman yang terbuka ikut diperbarui tiap 5 menit, kecuali sedang ada pratinjau, isian, atau dialog. */
-setInterval(() => { if (D && !P && !modeK && !sibuk && !document.hidden && !document.querySelector('dialog[open]') && (tabKini === 'roster' || tabKini === 'perubahan')) muat(D.bulan); }, 300000);
+setInterval(() => { if (D && !P && !modeK && !sibuk && !document.hidden && innerWidth && !document.querySelector('dialog[open]') && (tabKini === 'roster' || tabKini === 'perubahan')) muat(D.bulan); }, 300000);
 /** Saat dibuka: bulan yang terakhir dilihat di tab ini. Kalau belum ada, bulan ini atau roster terdekat sesudahnya. */
 const muatAwal = () => proses('Memuat data…', async () => {
   let ingat; try { ingat = sessionStorage.getItem('roster-bulan'); } catch {} let d = await api('data', { bulan: ingat || undefined });

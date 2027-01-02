@@ -150,7 +150,7 @@ $('ref').onclick=function(){muat(true)};
 $('fs').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(function(){})};
 if(!document.documentElement.requestFullscreen)$('fs').hidden=true;
 document.addEventListener('fullscreenchange',function(){$('fs').textContent=document.fullscreenElement?'Keluar layar penuh':'Layar penuh'});
-setInterval(function(){if(!document.hidden)muat()},300000);
+var mTunda=false;setInterval(function(){if(document.hidden||!innerWidth)mTunda=true;else muat()},300000);addEventListener('resize',function(){if(mTunda&&innerWidth){mTunda=false;muat()}});
 $('logo').onload=function(){this.hidden=false};if($('logo').complete&&$('logo').naturalWidth)$('logo').hidden=false;
 function detik(){var d=new Date(),o=function(x){x.timeZone='Asia/Jayapura';return x};$('pukul').textContent=d.toLocaleTimeString('id-ID',o({hour:'2-digit',minute:'2-digit'})).replace('.',':')+' WIT';$('tgl').textContent=d.toLocaleDateString('id-ID',o({weekday:'long',day:'numeric',month:'long',year:'numeric'}))}
 detik();setInterval(detik,5000);
@@ -296,7 +296,7 @@ $('bhapus').onclick=async function(){
 // Semua tindakan dijalankan oleh fungsi bot WhatsApp di LMS, jadi hasilnya sama dengan membalas di grup.
 var M=null,mt='tunggu',mj='',mPilih='',MT=[['tunggu','Pengajuan masuk'],['input','Siap diinput'],['verifikasi','Verifikasi'],['ubah','Ubah cuti'],['batas','Batas cuti'],['laporan','Laporan']];
 function mLencana(n){$('mlnc').textContent=n?n:''}
-async function mJumlah(){if(!TIKET||document.hidden||sibuk)return;try{var r=await api('manageJumlah'),n=r.tunggu+r.input;if(mJumlah.n!=null&&n>mJumlah.n){kabari('Ada pengajuan cuti yang perlu diproses.');if($('ManageLeave').open)mMuat()}mJumlah.n=n;mLencana(r.ikut?n:0)}catch(e){}}
+async function mJumlah(){if(!TIKET||document.hidden||!innerWidth||sibuk)return;try{var r=await api('manageJumlah'),n=r.tunggu+r.input;if(mJumlah.n!=null&&n>mJumlah.n){kabari('Ada pengajuan cuti yang perlu diproses.');if($('ManageLeave').open)mMuat()}mJumlah.n=n;mLencana(r.ikut?n:0)}catch(e){}}
 async function bukaKelola(tab){if(!TIKET)return;mPilih='';if(typeof tab==='string')mt=tab;if(!$('ManageLeave').open)$('ManageLeave').showModal();pesan('klpesan','');if(!M)$('klisi').innerHTML='<p>Memuat pengajuan…</p>';if(parent!==window)parent.postMessage({kelola:'terbuka'},location.origin);await mMuat()}
 async function mMuat(){try{M=await api('manageData');if(!M.belum){mJumlah.n=M.tunggu.length+M.input.length;mLencana(mJumlah.n)}mGambar()}catch(e){if(!M)$('klisi').innerHTML='';pesan('klpesan',e.message==='Perintah tidak dikenal.'?'LMS belum memakai file LMS_Manage. Admin perlu memasangnya di Apps Script LMS, lalu deploy versi baru.':e.message,'bad')}}
 function mDl(a){return '<dl>'+a.filter(function(x){return x[1]!==''&&x[1]!=null}).map(function(x){return '<div><dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd></div>'}).join('')+'</dl>'}

@@ -41,7 +41,7 @@ const kartu = f => { const c = el('a', '', 'kartu'), i = el('i'), t = el('div');
 
 // ---- login
 function lepasSesi() {
-  saya = TAMU; SESI.tulis(null);
+  saya = TAMU; SESI.tulis(null); INGAT.kosong();
   for (const f of Object.values(bingkai)) f.remove(); bingkai = {}; akun = []; $('takun').textContent = '';
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   menuku = []; dimuat = false; bersihKonten(); bersihAgenda(); bersihEvaluasi(); bersihPermit(); bersihInspeksi();
@@ -84,7 +84,7 @@ async function muatAwal() {
   try {
     const sebagai = saya.username, r = await api('awal'); if (saya.username !== sebagai) return;
     const buka = laci; dimuat = true;
-    if (r.akun) SESI.tulis({ ...SESI.baca(), akun: r.akun, menu: r.menu });
+    if (r.akun) { SESI.tulis({ ...SESI.baca(), akun: r.akun, menu: r.menu }); INGAT.tulis('post', r.post); }
     else try { localStorage.setItem('aph-umum', JSON.stringify({ menu: r.menu, post: r.post, tamu: r.tamu })); } catch {}
     terimaPost(r.post);
     const dulu = aturAreaEval(r.areaEval) ? '' : JSON.stringify([saya, menuku]); if (!r.akun) TAMU.akses = r.tamu || {};
@@ -358,7 +358,7 @@ $('fsandi').onsubmit = e => {
 function mulai() {
   const s0 = SESI.baca();
   if (s0?.token && s0.akun) {
-    menuku = s0.menu || []; layarUtama(s0.akun); muatAwal();
+    menuku = s0.menu || []; { const u = INGAT.baca('post'); if (u) { saya = s0.akun; terimaPost(u); } } layarUtama(s0.akun); muatAwal();
   } else {
     try { const u = JSON.parse(localStorage.getItem('aph-umum')); if (u) { menuku = u.menu; TAMU.akses = u.tamu || {}; terimaPost(u.post); } } catch {}
     layarUtama(TAMU); muatAwal();

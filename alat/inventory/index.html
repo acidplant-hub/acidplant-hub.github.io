@@ -177,7 +177,7 @@ async function muat(segar) {
   catch (e) { console.error(e); $('gagal').textContent = e.message + (D ? ' Yang tampil adalah data terakhir.' : ''); $('gagal').hidden = false; if (!D) $('upd').textContent = 'Data belum bisa dimuat'; }
   memuat = false; $('ref').disabled = false; $('ref').textContent = 'Perbarui';
 }
-$('ref').onclick = () => muat(true); setInterval(() => { if (!document.hidden) muat(); }, 300000);
+$('ref').onclick = () => muat(true); let tunda = false; setInterval(() => { if (document.hidden || !innerWidth) tunda = true; else muat(); }, 300000); addEventListener('resize', () => { if (tunda && innerWidth) { tunda = false; muat(); } });
 $('fs').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }; $('fs').hidden = !document.documentElement.requestFullscreen;
 document.addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? 'Keluar layar penuh' : 'Layar penuh'; });
 function detik() { const d = new Date(), z = { timeZone: 'Asia/Jayapura' }; $('pukul').textContent = d.toLocaleTimeString('id-ID', { ...z, hour: '2-digit', minute: '2-digit' }).replace('.', ':') + ' WIT'; $('tgl').textContent = d.toLocaleDateString('id-ID', { ...z, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }

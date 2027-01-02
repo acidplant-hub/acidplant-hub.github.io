@@ -1,6 +1,6 @@
 // Maintenance Monitoring: dashboard permit Permit Station 3. Hanya menampilkan salinan Register Permit, tidak ada yang bisa diubah dari sini.
 Object.assign(IKON, { permit: 'M14.500 6.500a4 4 0 0 0 5 5L12 19a2.500 2.500 0 0 1-3.500-3.500zM14.500 6.500 17 4a4 4 0 0 0-5.500 5M4 4h6M4 8h4M4 12h3' });
-const HP_ = $('h-permit'); let permitku = null, lihatP = 'hari', saringP = {}, banyakP = 40, mintaP = 0, segarP = false, tglH = '', saringH = {}, bagianH = '', deptH = '', nomorH = '';
+const HP_ = $('h-permit'); let permitku = null, lihatP = 'hari', saringP = {}, banyakP = 40, mintaP = 0, segarP = false, tglH = '', saringH = {}, bagianH = '', deptH = '', nomorH = '', tandaData = '', hariData = '';
 /** Mengisi atau menambah isi elemen. Nilai kosong (false, '', undefined) dilewati, supaya tidak tampil sebagai tulisan. */
 const saringIsi = a => a.filter(x => x || x === 0), isiP = (w, ...a) => w.replaceChildren(...saringIsi(a)), tambahP = (w, ...a) => w.append(...saringIsi(a));
 const bersihPermit = () => { permitku = null; lihatP = 'hari'; saringP = {}; tglH = ''; saringH = {}; bagianH = deptH = nomorH = ''; HP_.textContent = ''; $('dpermit').textContent = ''; };
@@ -123,14 +123,17 @@ setInterval(() => { if (permitku && !HP_.hidden && document.visibilityState === 
 
 // ---- memuat
 async function bukaPermit() {
-  const n = ++mintaP, aku = saya.username, masih = () => n === mintaP && saya.username === aku; if (permitku) gambarPermit(); else isiP(HP_, X('div', { k: 'evmuat', role: 'status' }, X('i'), X('p', null, 'Memuat data permit…')));
-  try { const r = await api('permitDaftar'); if (!masih()) return; permitku = olahP(r); gambarPermit(); segarkanP(); }
+  const n = ++mintaP, aku = saya.username, masih = () => n === mintaP && saya.username === aku; if (!permitku) { const u = INGAT.baca('permit'); if (u) { tandaData = u.tanda2 || ''; hariData = hariIni(); permitku = olahP(u); } } if (permitku) gambarPermit(); else isiP(HP_, X('div', { k: 'evmuat', role: 'status' }, X('i'), X('p', null, 'Memuat data permit…')));
+  try { const r = await api('permitDaftar', { tanda2: tandaP2() }); if (!masih()) return; terimaP(r); gambarPermit(); segarkanP(); }
   catch (e) { if (!masih()) return; if (e.kode === 'SESI') return layarMasuk(e.message); isiP(HP_, X('div', { k: 'hampa evgagal' }, el('h3', 'Belum bisa dibuka'), el('p', e.message), X('div', { k: 'baris' }, Tb('Coba lagi', bukaPermit, 'utama')))); }
 }
+/** Kalau isinya sama dengan yang sudah ada di layar, server hanya menjawab 'sama', jadi data besar tidak dikirim ulang. Lewat tengah malam semuanya dihitung lagi. */
+const tandaP2 = () => permitku && hariData === hariIni() ? tandaData : '';
+function terimaP(r) { if (r.sama && permitku) { permitku.saat = r.saat; permitku.galat = r.galat; return; } INGAT.tulis('permit', r); tandaData = r.tanda2 || ''; hariData = hariIni(); permitku = olahP(r); }
 /** Meminta server memeriksa register. Tampilan yang sedang dibaca tidak digeser. */
 async function segarkanP(tekan) {
   if (segarP) return; segarP = true; const aku = saya.username; tandaP();
-  try { const r = await api('permitSegar', { paksa: !!tekan }); if (saya.username !== aku) return; const lama = permitku?.data.length; permitku = olahP(r); if (tekan && !r.galat) kabari(r.data.length > lama ? `${r.data.length - lama} permit baru masuk.` : 'Data sudah yang terbaru.'); } catch (e) { if (tekan) gagalApi(e); } finally { segarP = false; if (saya.username === aku && permitku) HP_.contains(document.activeElement) && document.activeElement.matches('input') ? tandaP() : gambarPermit(); }
+  try { const r = await api('permitSegar', { paksa: !!tekan, tanda2: tandaP2() }); if (saya.username !== aku) return; const lama = permitku?.data.length; terimaP(r); if (tekan && !r.galat) kabari(permitku.data.length > lama ? `${permitku.data.length - lama} permit baru masuk.` : 'Data sudah yang terbaru.'); } catch (e) { if (tekan) gagalApi(e); } finally { segarP = false; if (saya.username === aku && permitku) HP_.contains(document.activeElement) && document.activeElement.matches('input') ? tandaP() : gambarPermit(); }
 }
 function tandaP() { const t = $('psaat'); if (t) t.textContent = segarP ? 'Memeriksa register…' : permitku?.saat ? 'Diperbarui ' + waktuE(permitku.saat) : ''; $('pulang')?.classList.toggle('putar', segarP); }
 

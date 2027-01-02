@@ -13,8 +13,8 @@ const akhirI = (n, t = tI, q = qI) => alatku.catatan.findLast(c => c.n === n && 
 const keI = (t, q) => t * 4 + q, nantiI = (t = tI, q = qI) => keI(t, q) > keI(...alatku.kini), statusI = (n, t = tI, q = qI) => { const c = hasilI(n, t, q); return c ? c.kondisi === 'Baik' ? 'aman' : 'masalah' : nantiI(t, q) ? 'nanti' : 'belum'; }, tulisI = (n, t, q) => hasilI(n, t, q)?.kondisi || (nantiI(t, q) ? 'Belum waktunya' : 'Belum diinspeksi');
 
 async function bukaInspeksi() {
-  const n = ++mintaI, aku = saya.username, masih = () => n === mintaI && saya.username === aku; if (alatku) gambarI(); else isiP(HI, X('div', { k: 'evmuat', role: 'status' }, X('i'), X('p', null, jenisI === 'APAR' ? 'Memuat data inspeksi…' : `Memuat data ${jenisI}…`)));
-  try { const r = await api('alatDaftar', { jenis: jenisI.toLowerCase() }); if (!masih()) return; alatku = olahI(r); if (!tI) [tI, qI] = alatku.kini; gambarI(); }
+  const n = ++mintaI, aku = saya.username, masih = () => n === mintaI && saya.username === aku; if (!alatku) { const u = INGAT.baca('alat-' + jenisI); if (u) { alatku = olahI(u); if (!tI) [tI, qI] = alatku.kini; } } if (alatku) gambarI(); else isiP(HI, X('div', { k: 'evmuat', role: 'status' }, X('i'), X('p', null, jenisI === 'APAR' ? 'Memuat data inspeksi…' : `Memuat data ${jenisI}…`)));
+  try { const r = await api('alatDaftar', { jenis: jenisI.toLowerCase() }); if (!masih()) return; INGAT.tulis('alat-' + jenisI, r); alatku = olahI(r); if (!tI) [tI, qI] = alatku.kini; gambarI(); }
   catch (e) { if (!masih()) return; if (e.kode === 'SESI') return layarMasuk(e.message); if (alatku) return kabari(e.message); isiP(HI, X('div', { k: 'hampa evgagal' }, el('h3', 'Belum bisa dibuka'), el('p', e.message), X('div', { k: 'baris' }, Tb('Coba lagi', bukaInspeksi, 'utama'), jenisI !== 'APAR' && Tb('Kembali ke APAR', () => gantiJenis('APAR'))))); }
 }
 async function gantiJenis(j) {
